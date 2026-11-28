@@ -16,6 +16,7 @@ case $language in
   php) composer update --no-interaction --no-progress ;;
   rust) cargo build --release ;;
   ruby) bundle install ;;
+  swift) swift build --configuration release ;;
   cpp)
     tag=$(git ls-remote --tags --refs --sort=-v:refname https://github.com/Thalhammer/jwt-cpp 'v*' | sed 's|.*refs/tags/||' | sed '/-/d' | head -1)
     rm -rf deps/jwt-cpp

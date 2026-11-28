@@ -47,7 +47,8 @@ module Interop
     'ruby/jwt' => { 'url' => 'https://github.com/jwt/ruby-jwt', 'registry' => 'rubygems', 'package' => 'jwt' },
     'rust/josekit' => { 'url' => 'https://github.com/hidekatsu-izuno/josekit-rs', 'registry' => 'crates', 'package' => 'josekit' },
     'rust/jsonwebtoken' => { 'url' => 'https://github.com/Keats/jsonwebtoken', 'registry' => 'crates', 'package' => 'jsonwebtoken' },
-    'rust/jwt-simple' => { 'url' => 'https://github.com/jedisct1/rust-jwt-simple', 'registry' => 'crates', 'package' => 'jwt-simple' }
+    'rust/jwt-simple' => { 'url' => 'https://github.com/jedisct1/rust-jwt-simple', 'registry' => 'crates', 'package' => 'jwt-simple' },
+    'swift/jwt-kit' => { 'url' => 'https://github.com/vapor/jwt-kit', 'registry' => 'github', 'package' => 'vapor/jwt-kit' }
   }.freeze
 
   LIBRARY_URLS = LIBRARIES.transform_values { |library| library['url'] }.freeze

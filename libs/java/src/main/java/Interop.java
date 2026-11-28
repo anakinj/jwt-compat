@@ -246,7 +246,7 @@ public class Interop {
       case "ES256" -> io.fusionauth.jwt.ec.ECSigner.newSHA256Signer(pem(alg, true));
       case "ES384" -> io.fusionauth.jwt.ec.ECSigner.newSHA384Signer(pem(alg, true));
       case "ES512" -> io.fusionauth.jwt.ec.ECSigner.newSHA512Signer(pem(alg, true));
-      case "EdDSA" -> io.fusionauth.jwt.ed.EdDSASigner.newSigner(pem(alg, true));
+      case "Ed25519" -> io.fusionauth.jwt.ed.EdDSASigner.newSigner(pem(alg, true));
       default -> throw new IllegalArgumentException("Unsupported algorithm " + alg);
     };
   }
@@ -257,7 +257,7 @@ public class Interop {
       case "RS256" -> io.fusionauth.jwt.rsa.RSAVerifier.newVerifier(pem(alg, false));
       case "PS256" -> io.fusionauth.jwt.rsa.RSAPSSVerifier.newVerifier(pem(alg, false));
       case "ES256", "ES384", "ES512" -> io.fusionauth.jwt.ec.ECVerifier.newVerifier(pem(alg, false));
-      case "EdDSA" -> io.fusionauth.jwt.ed.EdDSAVerifier.newVerifier((PublicKey) verificationKey(alg));
+      case "Ed25519" -> io.fusionauth.jwt.ed.EdDSAVerifier.newVerifier((PublicKey) verificationKey(alg));
       default -> throw new IllegalArgumentException("Unsupported algorithm " + alg);
     };
   }
@@ -344,7 +344,7 @@ public class Interop {
             null, null, Interop::auth0Github),
         new Library("jose4j", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Interop::jose4jSign,
             Interop::jose4jVerify, JsonWebKeySet::new, json -> JsonWebKey.Factory.newJwk(json), Interop::jose4jGithub),
-        new Library("fusionauth-jwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Interop::fusionSign,
+        new Library("fusionauth-jwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "Ed25519"), Interop::fusionSign,
             Interop::fusionVerify, null, Interop::fusionKey, Interop::fusionGithub));
 
     var algorithms = (List<String>) input.get("algorithms");

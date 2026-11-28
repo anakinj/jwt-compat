@@ -16,5 +16,6 @@ case $language in
   rust) cargo run --release --quiet -- "$mode" "$work" ;;
   ruby) bundle exec ruby run.rb "$mode" "$work" ;;
   cpp) build/jwt-interop "$mode" "$work" ;;
+  swift) .build/release/jwt-interop "$mode" "$work" ;;
   *) echo "Unknown language $language" >&2; exit 1 ;;
 esac

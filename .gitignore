@@ -20,3 +20,5 @@
 /REPORT.md
 /libs/cpp/deps/
 /libs/cpp/build/
+/libs/swift/.build/
+/libs/swift/Package.resolved
