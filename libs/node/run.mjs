@@ -36,7 +36,7 @@ const libraries = [
   },
   {
     name: 'jose',
-    algorithms: ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512', 'EdDSA', 'Ed25519'],
+    algorithms: ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512', 'EdDSA', 'Ed25519', 'ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'],
     sign: async (alg, payload) =>
       new jose.SignJWT(payload).setProtectedHeader({ alg, typ: 'JWT' }).sign(await joseKey(alg, 'sign')),
     verify: async (alg, token) => {

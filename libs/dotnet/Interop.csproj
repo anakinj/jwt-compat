@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
-    <NoWarn>NU1603;NU1604</NoWarn>
+    <NoWarn>NU1603;NU1604;SYSLIB5006</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

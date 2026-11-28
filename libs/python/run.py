@@ -17,6 +17,7 @@ keys = inp["keys"]
 key_names = inp["key_for_algorithm"]
 
 ALL = ["HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA", "Ed25519"]
+ML_DSA = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
 
 
 def pem_key(alg, use):
@@ -64,7 +65,7 @@ LIBRARIES = [
     },
     {
         "name": "jwcrypto",
-        "algorithms": ALL,
+        "algorithms": ALL + ML_DSA,
         "sign": jwcrypto_sign,
         "verify": jwcrypto_verify,
     },

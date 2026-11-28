@@ -4,7 +4,7 @@ Checks how JWT libraries in different languages handle each other's tokens, and 
 
 ## What it checks
 
-1. **Tokens each library creates.** Every library signs the same payloads with each of HS256, RS256, PS256, ES256, ES384, ES512, EdDSA and Ed25519 ([RFC 9864](https://www.rfc-editor.org/rfc/rfc9864)) it supports. Each token is checked for being base64url without padding, and for naming the algorithm that was asked for in its header.
+1. **Tokens each library creates.** Every library signs the same payloads with each of HS256, RS256, PS256, ES256, ES384, ES512, EdDSA, Ed25519 ([RFC 9864](https://www.rfc-editor.org/rfc/rfc9864)), and the post-quantum ML-DSA-44, ML-DSA-65 and ML-DSA-87 ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964)) it supports. ML-DSA keys are given as seed-only PKCS#8 and SPKI PEMs, and as `AKP` JWKs. Each token is checked for being base64url without padding, and for naming the algorithm that was asked for in its header.
 2. **Tokens from every other library.** Every library verifies a sample of the tokens the others created.
 3. **The same token written in different ways.** Every library tries to verify an HS256, RS256 and ES256 token that is
    - written normally,

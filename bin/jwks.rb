@@ -31,7 +31,7 @@ ISSUERS = {
   'Zoho' => 'https://accounts.zoho.com'
 }.freeze
 
-BASE64URL_MEMBERS = %w[n e d p q dp dq qi k x y x5t x5t#S256].freeze
+BASE64URL_MEMBERS = %w[n e d p q dp dq qi k x y pub priv x5t x5t#S256].freeze
 
 def fetch_json(url, redirects = 3)
   uri = URI(url)
@@ -60,7 +60,7 @@ def check_key(key)
   findings
 end
 
-STANDARD_MEMBERS = %w[kty use key_ops alg kid x5u x5c x5t x5t#S256 n e d p q dp dq qi oth crv x y k].freeze
+STANDARD_MEMBERS = %w[kty use key_ops alg kid x5u x5c x5t x5t#S256 n e d p q dp dq qi oth crv x y k pub priv].freeze
 
 def b64url_decode(value)
   (value + ('=' * (-value.length % 4))).tr('-_', '+/').unpack1('m0')
@@ -72,6 +72,7 @@ def key_type(key)
     bits = key['n'].is_a?(String) ? OpenSSL::BN.new(b64url_decode(key['n']), 2).num_bits : nil
     bits ? "RSA #{bits}" : 'RSA'
   when 'EC', 'OKP' then [key['kty'], key['crv']].compact.join(' ')
+  when 'AKP' then [key['kty'], key['alg']].compact.join(' ')
   else key['kty'].to_s
   end
 rescue StandardError

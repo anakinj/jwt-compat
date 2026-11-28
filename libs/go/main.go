@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/mldsa"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -10,14 +12,16 @@ import (
 
 	gojose "github.com/go-jose/go-jose/v4"
 	golangjwt "github.com/golang-jwt/jwt/v5"
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jws"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jws"
 )
 
 type keyEntry struct {
-	Secret     string `json:"secret"`
-	PrivatePEM string `json:"private_pem"`
-	PublicPEM  string `json:"public_pem"`
+	Secret     string            `json:"secret"`
+	PrivatePEM string            `json:"private_pem"`
+	PublicPEM  string            `json:"public_pem"`
+	PrivateJWK map[string]string `json:"private_jwk"`
+	PublicJWK  map[string]string `json:"public_jwk"`
 }
 
 type input struct {
@@ -47,7 +51,8 @@ type library struct {
 	verify     func(alg, token string) error
 }
 
-var all = []string{"HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA", "Ed25519"}
+var all = []string{"HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA", "Ed25519", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}
+var mldsaParameters = map[string]mldsa.Parameters{"mldsa44": mldsa.MLDSA44(), "mldsa65": mldsa.MLDSA65(), "mldsa87": mldsa.MLDSA87()}
 var signingKeys = map[string]any{}
 var verificationKeys = map[string]any{}
 
@@ -75,7 +80,7 @@ var libraries = []library{
 	{
 		name:       "go-jose",
 		module:     "github.com/go-jose/go-jose/v4",
-		algorithms: []string{"HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"},
+		algorithms: []string{"HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"},
 		sign: func(alg string, payload map[string]any) (string, error) {
 			signer, err := gojose.NewSigner(gojose.SigningKey{Algorithm: gojose.SignatureAlgorithm(alg), Key: signingKeys[alg]}, (&gojose.SignerOptions{}).WithType("JWT"))
 			if err != nil {
@@ -102,7 +107,7 @@ var libraries = []library{
 	},
 	{
 		name:       "jwx",
-		module:     "github.com/lestrrat-go/jwx/v3",
+		module:     "github.com/lestrrat-go/jwx/v4",
 		algorithms: all,
 		sign: func(alg string, payload map[string]any) (string, error) {
 			algorithm, err := jwxAlgorithm(alg)
@@ -145,6 +150,29 @@ func readJSON(path string, target any) {
 	}
 }
 
+func mldsaKeys(params mldsa.Parameters, entry keyEntry) (any, any, error) {
+	seed, err := base64.RawURLEncoding.DecodeString(entry.PrivateJWK["priv"])
+	if err != nil {
+		return nil, nil, err
+	}
+	encoded, err := base64.RawURLEncoding.DecodeString(entry.PublicJWK["pub"])
+	if err != nil {
+		return nil, nil, err
+	}
+	private, err := mldsa.NewPrivateKey(params, seed)
+	if err != nil {
+		return nil, nil, err
+	}
+	public, err := mldsa.NewPublicKey(params, encoded)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !public.Equal(private.PublicKey()) {
+		return nil, nil, fmt.Errorf("ML-DSA public key does not match the seed")
+	}
+	return private, public, nil
+}
+
 func loadKeys(in input) {
 	for alg, name := range in.KeyForAlgorithm {
 		entry := in.Keys[name]
@@ -161,6 +189,8 @@ func loadKeys(in input) {
 			if private, err = golangjwt.ParseEdPrivateKeyFromPEM([]byte(entry.PrivatePEM)); err == nil {
 				public, err = golangjwt.ParseEdPublicKeyFromPEM([]byte(entry.PublicPEM))
 			}
+		case "mldsa44", "mldsa65", "mldsa87":
+			private, public, err = mldsaKeys(mldsaParameters[name], entry)
 		default:
 			if private, err = golangjwt.ParseECPrivateKeyFromPEM([]byte(entry.PrivatePEM)); err == nil {
 				public, err = golangjwt.ParseECPublicKeyFromPEM([]byte(entry.PublicPEM))

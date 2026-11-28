@@ -28,13 +28,22 @@ foreach (var name in new[] { "p256", "p384", "p521" })
     ecPublic[name] = ECDsa.Create();
     ecPublic[name].ImportFromPem((string)keys[name]["public_pem"]);
 }
+var mlDsaPrivate = new Dictionary<string, MLDsa>();
+var mlDsaPublic = new Dictionary<string, MLDsa>();
+foreach (var name in new[] { "mldsa44", "mldsa65", "mldsa87" })
+{
+    mlDsaPrivate[name] = MLDsa.ImportFromPem((string)keys[name]["private_pem"]);
+    mlDsaPublic[name] = MLDsa.ImportFromPem((string)keys[name]["public_pem"]);
+}
 
-var identityAlgorithms = new[] { "HS256", "RS256", "PS256", "ES256", "ES384", "ES512" };
+var classicAlgorithms = new[] { "HS256", "RS256", "PS256", "ES256", "ES384", "ES512" };
+var identityAlgorithms = classicAlgorithms.Concat(new[] { "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }).ToArray();
 
 SecurityKey IdentityKey(string alg, bool signing) => Family(alg) switch
 {
     "hmac" => new SymmetricSecurityKey(hmac),
     "rsa" => new RsaSecurityKey(signing ? rsaPrivate : rsaPublic),
+    var name when name.StartsWith("mldsa") => new MlDsaSecurityKey(signing ? mlDsaPrivate[name] : mlDsaPublic[name]),
     var name => new ECDsaSecurityKey(signing ? ecPrivate[name] : ecPublic[name]),
 };
 
@@ -113,7 +122,7 @@ var libraries = new List<(string Name, string Version, string[] Algorithms, Func
     (
         "jose-jwt",
         Version(typeof(Jose.JWT)),
-        identityAlgorithms,
+        classicAlgorithms,
         (alg, payload) => Jose.JWT.Encode(payload.ToJsonString(), JoseKey(alg, true), JoseAlgorithm(alg), new Dictionary<string, object> { ["typ"] = "JWT" }),
         (alg, token) =>
         {

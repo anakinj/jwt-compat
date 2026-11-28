@@ -24,6 +24,14 @@ EC_KEYS = {
   'p521' => [OpenSSL::PKey::EC.generate('secp521r1'), 'P-521', 66]
 }.freeze
 ED25519_KEY = OpenSSL::PKey.generate_key('ED25519')
+ML_DSA_KEYS = {
+  'mldsa44' => ['ML-DSA-44', '2.16.840.1.101.3.4.3.17'],
+  'mldsa65' => ['ML-DSA-65', '2.16.840.1.101.3.4.3.18'],
+  'mldsa87' => ['ML-DSA-87', '2.16.840.1.101.3.4.3.19']
+}.to_h do |name, (alg, oid)|
+  seed = OpenSSL::Random.random_bytes(32)
+  [name, { alg: alg, oid: oid, seed: seed, key: OpenSSL::PKey.generate_key(alg, 'hexseed' => seed.unpack1('H*')) }]
+end.freeze
 
 def rsa_jwk(key)
   public_jwk = { 'kty' => 'RSA', 'n' => b64url(bn(key.n)), 'e' => b64url(bn(key.e)) }
@@ -45,8 +53,24 @@ def ed25519_jwk(key)
   [public_jwk, public_jwk.merge('d' => b64url(key.raw_private_key))]
 end
 
-def key_entry(key, jwks)
-  { 'private_pem' => key.private_to_pem, 'public_pem' => key.public_to_pem, 'public_jwk' => jwks[0], 'private_jwk' => jwks[1] }
+def ml_dsa_jwk(entry)
+  public_jwk = { 'kty' => 'AKP', 'alg' => entry[:alg], 'pub' => b64url(entry[:key].raw_public_key) }
+  [public_jwk, public_jwk.merge('priv' => b64url(entry[:seed]))]
+end
+
+def seed_only_pem(entry)
+  der = OpenSSL::ASN1::Sequence([
+    OpenSSL::ASN1::Integer(0),
+    OpenSSL::ASN1::Sequence([OpenSSL::ASN1::ObjectId(entry[:oid])]),
+    OpenSSL::ASN1::OctetString(OpenSSL::ASN1::ASN1Data.new(entry[:seed], 0, :CONTEXT_SPECIFIC).to_der)
+  ]).to_der
+  raise "Seed-only key for #{entry[:alg]} does not match" unless OpenSSL::PKey.read(der).raw_public_key == entry[:key].raw_public_key
+
+  "-----BEGIN PRIVATE KEY-----\n#{[der].pack('m0').scan(/.{1,64}/).join("\n")}\n-----END PRIVATE KEY-----\n"
+end
+
+def key_entry(key, jwks, private_pem: key.private_to_pem)
+  { 'private_pem' => private_pem, 'public_pem' => key.public_to_pem, 'public_jwk' => jwks[0], 'private_jwk' => jwks[1] }
 end
 
 keys = {
@@ -55,11 +79,15 @@ keys = {
   'ed25519' => key_entry(ED25519_KEY, ed25519_jwk(ED25519_KEY))
 }
 EC_KEYS.each { |name, (key, crv, size)| keys[name] = key_entry(key, ec_jwk(key, crv, size)) }
+ML_DSA_KEYS.each do |name, entry|
+  keys[name] = key_entry(entry[:key], ml_dsa_jwk(entry), private_pem: seed_only_pem(entry))
+end
 
 KEY_FOR_ALGORITHM = {
   'HS256' => 'hmac', 'RS256' => 'rsa', 'PS256' => 'rsa',
   'ES256' => 'p256', 'ES384' => 'p384', 'ES512' => 'p521',
-  'EdDSA' => 'ed25519', 'Ed25519' => 'ed25519'
+  'EdDSA' => 'ed25519', 'Ed25519' => 'ed25519',
+  'ML-DSA-44' => 'mldsa44', 'ML-DSA-65' => 'mldsa65', 'ML-DSA-87' => 'mldsa87'
 }.freeze
 ALGORITHMS = KEY_FOR_ALGORITHM.keys.freeze
 
@@ -76,6 +104,7 @@ def sign(alg, input, pss_salt: :digest)
     key, _, size = EC_KEYS.fetch(KEY_FOR_ALGORITHM.fetch(alg))
     ecdsa_raw(key.sign("SHA#{alg[2, 3]}", input), size)
   when 'EdDSA', 'Ed25519' then ED25519_KEY.sign(nil, input)
+  when /\AML-DSA-/ then ML_DSA_KEYS.fetch(KEY_FOR_ALGORITHM.fetch(alg))[:key].sign(nil, input)
   end
 end
 
