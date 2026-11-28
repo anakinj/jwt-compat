@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [node, python, go, java, dotnet, php, rust, ruby, cpp, swift]
+        language: [node, python, go, java, dotnet, php, rust, ruby, cpp, swift, c, elixir, lua]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [node, python, go, java, dotnet, php, rust, ruby, cpp, swift]
+        language: [node, python, go, java, dotnet, php, rust, ruby, cpp, swift, c, elixir, lua]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

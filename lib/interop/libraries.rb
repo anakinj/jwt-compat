@@ -3,6 +3,10 @@
 module Interop
   # Where each library's source lives, and where its releases are published
   LIBRARIES = {
+    'c/libjwt' => { 'url' => 'https://github.com/benmcollins/libjwt', 'registry' => 'github', 'package' => 'benmcollins/libjwt' },
+    'elixir/jose' => { 'url' => 'https://github.com/potatosalad/erlang-jose', 'registry' => 'hex', 'package' => 'jose' },
+    'elixir/joken' => { 'url' => 'https://github.com/joken-elixir/joken', 'registry' => 'hex', 'package' => 'joken' },
+    'lua/lua-resty-jwt' => { 'url' => 'https://github.com/cdbattags/lua-resty-jwt', 'registry' => 'github', 'package' => 'cdbattags/lua-resty-jwt' },
     'cpp/jwt-cpp' => { 'url' => 'https://github.com/Thalhammer/jwt-cpp', 'registry' => 'github', 'package' => 'Thalhammer/jwt-cpp' },
     'dotnet/Microsoft.IdentityModel.JsonWebTokens' => {
       'url' => 'https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet',

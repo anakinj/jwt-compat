@@ -22,3 +22,9 @@
 /libs/cpp/build/
 /libs/swift/.build/
 /libs/swift/Package.resolved
+/libs/c/deps/
+/libs/c/build/
+/libs/elixir/_build/
+/libs/elixir/deps/
+/libs/elixir/mix.lock
+/libs/lua/deps/

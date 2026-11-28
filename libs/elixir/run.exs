@@ -1,0 +1,1 @@
+Interop.main(System.argv())

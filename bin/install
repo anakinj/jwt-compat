@@ -4,6 +4,10 @@ set -euo pipefail
 language=$1
 cd "$(dirname "$0")/../libs/$language"
 
+latest_tag() {
+  git ls-remote --tags --refs --sort=-v:refname "$1" 'v*' | sed 's|.*refs/tags/||' | sed '/-/d' | head -1
+}
+
 case $language in
   node) npm install --no-audit --no-fund ;;
   python) python -m pip install --quiet -r requirements.txt ;;
@@ -17,8 +21,30 @@ case $language in
   rust) cargo build --release ;;
   ruby) bundle install ;;
   swift) swift build --configuration release ;;
+  c)
+    tag=$(latest_tag https://github.com/benmcollins/libjwt)
+    rm -rf deps/libjwt deps/prefix build
+    git clone --quiet --depth 1 --branch "$tag" https://github.com/benmcollins/libjwt deps/libjwt
+    cmake -S deps/libjwt -B deps/libjwt/build -DCMAKE_BUILD_TYPE=Release -DWITH_ML_DSA=ON -DWITH_TESTS=OFF \
+      -DWITH_GNUTLS=OFF -DCMAKE_INSTALL_PREFIX="$PWD/deps/prefix" -DCMAKE_INSTALL_LIBDIR=lib
+    cmake --build deps/libjwt/build --parallel
+    cmake --install deps/libjwt/build
+    mkdir -p build
+    cc -O2 -std=gnu11 -o build/jwt-interop main.c -I deps/prefix/include -L deps/prefix/lib -ljwt -ljansson \
+      -Wl,-rpath,"$PWD/deps/prefix/lib" -DLIBJWT_VERSION="\"${tag#v}\"" ;;
+  elixir)
+    mix local.hex --force --if-missing
+    mix local.rebar --force --if-missing
+    mix deps.get
+    mix compile ;;
+  lua)
+    tag=$(latest_tag https://github.com/cdbattags/lua-resty-jwt)
+    rm -rf deps/lua-resty-jwt
+    git clone --quiet --depth 1 --branch "$tag" https://github.com/cdbattags/lua-resty-jwt deps/lua-resty-jwt
+    echo "${tag#v}" > deps/version
+    docker build --quiet --tag jwt-interop-lua . ;;
   cpp)
-    tag=$(git ls-remote --tags --refs --sort=-v:refname https://github.com/Thalhammer/jwt-cpp 'v*' | sed 's|.*refs/tags/||' | sed '/-/d' | head -1)
+    tag=$(latest_tag https://github.com/Thalhammer/jwt-cpp)
     rm -rf deps/jwt-cpp
     git clone --quiet --depth 1 --branch "$tag" https://github.com/Thalhammer/jwt-cpp deps/jwt-cpp
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DJWT_CPP_VERSION="${tag#v}"

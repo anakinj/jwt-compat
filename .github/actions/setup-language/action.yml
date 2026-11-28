@@ -53,6 +53,14 @@ runs:
         ruby-version: "3.4"
         working-directory: libs/ruby
 
+    - if: inputs.language == 'c'
+      shell: bash
+      run: sudo apt-get update -q && sudo apt-get install -y -q libjansson-dev
+
+    - if: inputs.language == 'elixir'
+      shell: bash
+      run: sudo apt-get update -q && sudo apt-get install -y -q erlang elixir
+
     - name: Install the libraries
       shell: bash
       run: bin/install "$LANGUAGE"
