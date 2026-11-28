@@ -139,8 +139,10 @@ struct Runner {
                 do {
                     let collection = try await keys.collection(alg, signing: true)
                     var list: [String] = []
+                    let decoder = JSONDecoder()
+                    decoder.dateDecodingStrategy = .secondsSince1970
                     for payload in input["payloads"] as? [[String: Any]] ?? [] {
-                        let claims = try JSONDecoder().decode(Payload.self, from: JSONSerialization.data(withJSONObject: payload))
+                        let claims = try decoder.decode(Payload.self, from: JSONSerialization.data(withJSONObject: payload))
                         list.append(try await collection.sign(claims))
                     }
                     tokens[alg] = list
