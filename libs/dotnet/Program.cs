@@ -227,7 +227,12 @@ var libraries = new List<(string Name, string Version, string[] Algorithms, Func
         "JWT",
         Version(typeof(JWT.Builder.JwtBuilder)),
         new[] { "HS256", "RS256", "ES256", "ES384", "ES512" },
-        (alg, payload) => DotnetJwtBuilder(alg, true).AddClaims(Claims(payload)).Encode(),
+        (alg, payload) =>
+        {
+            var builder = DotnetJwtBuilder(alg, true);
+            foreach (var claim in Claims(payload)) builder.AddClaim(claim.Key, claim.Value);
+            return builder.Encode();
+        },
         (alg, token) =>
         {
             DotnetJwtBuilder(alg, false).MustVerifySignature().Decode(token);
