@@ -270,14 +270,14 @@ foreach (var library in libraries)
         foreach (var provider in keysets["providers"].AsArray())
         {
             var jwks = provider["jwks"];
-            var keys = new JsonArray();
+            var keyResults = new JsonArray();
             foreach (var key in jwks["keys"].AsArray())
             {
                 var json = key.ToJsonString();
-                keys.Add(await Attempt(() => { library.LoadKey(json); return Task.CompletedTask; }));
+                keyResults.Add(await Attempt(() => { library.LoadKey(json); return Task.CompletedTask; }));
             }
             var loaded = await Attempt(() => { library.LoadSet(jwks.ToJsonString()); return Task.CompletedTask; });
-            loaded["keys"] = keys;
+            loaded["keys"] = keyResults;
             sets[(string)provider["provider"]] = loaded;
         }
         entry["jwks"] = sets;
