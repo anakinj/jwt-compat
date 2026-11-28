@@ -160,7 +160,7 @@ def run_page(run, previous, changes, root)
       entry = by_algorithm[alg] || { 'status' => 'unsupported' }
       case entry['status']
       when 'ok' then td('✓', 'good', title: 'base64url without padding, and the header names the algorithm')
-      when 'issues' then td(entry['issues'].join(', '), 'warn')
+      when 'issues' then td(inline(entry['issues'].join(', ')), 'warn', html: true)
       when 'error' then td('error', 'bad', title: entry['error'])
       else td('–', 'na', title: 'Not supported')
       end
