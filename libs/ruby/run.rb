@@ -4,36 +4,48 @@ require 'json'
 require 'openssl'
 require 'fileutils'
 require 'jwt'
+require 'jwt/eddsa'
 require 'json/jwt'
 
 mode, work = ARGV
 input = JSON.parse(File.read(File.join(work, 'input.json')))
-keys = input.fetch('keys')
+KEYS = input.fetch('keys')
+KEY_FOR_ALGORITHM = input.fetch('key_for_algorithm')
 
-SIGNING_KEYS = {
-  'HS256' => keys.fetch('hs256'),
-  'RS256' => OpenSSL::PKey.read(keys.fetch('rsa_private')),
-  'ES256' => OpenSSL::PKey.read(keys.fetch('ec_private'))
-}.freeze
+def b64url_decode(value)
+  (value + ('=' * (-value.length % 4))).tr('-_', '+/').unpack1('m0')
+end
 
-VERIFICATION_KEYS = {
-  'HS256' => keys.fetch('hs256'),
-  'RS256' => OpenSSL::PKey.read(keys.fetch('rsa_public')),
-  'ES256' => OpenSSL::PKey.read(keys.fetch('ec_public'))
-}.freeze
+def key_for(alg, use)
+  name = KEY_FOR_ALGORITHM.fetch(alg)
+  entry = KEYS.fetch(name)
+  case name
+  when 'hmac' then entry.fetch('secret')
+  when 'ed25519'
+    if use == :sign
+      Ed25519::SigningKey.new(b64url_decode(entry.fetch('private_jwk').fetch('d')))
+    else
+      Ed25519::VerifyKey.new(b64url_decode(entry.fetch('public_jwk').fetch('x')))
+    end
+  else
+    OpenSSL::PKey.read(entry.fetch(use == :sign ? 'private_pem' : 'public_pem'))
+  end
+end
 
 LIBRARIES = [
   {
     name: 'jwt',
     gem: 'jwt',
-    sign: ->(alg, payload) { JWT.encode(payload, SIGNING_KEYS.fetch(alg), alg) },
-    verify: ->(alg, token) { JWT.decode(token, VERIFICATION_KEYS.fetch(alg), true, algorithm: alg) }
+    algorithms: %w[HS256 RS256 PS256 ES256 ES384 ES512 EdDSA Ed25519],
+    sign: ->(alg, payload) { JWT.encode(payload, key_for(alg, :sign), alg) },
+    verify: ->(alg, token) { JWT.decode(token, key_for(alg, :verify), true, algorithm: alg) }
   },
   {
     name: 'json-jwt',
     gem: 'json-jwt',
-    sign: ->(alg, payload) { JSON::JWT.new(payload).sign(SIGNING_KEYS.fetch(alg), alg.to_sym).to_s },
-    verify: ->(alg, token) { JSON::JWT.decode(token, VERIFICATION_KEYS.fetch(alg), [alg.to_sym]) }
+    algorithms: %w[HS256 RS256 PS256 ES256 ES384 ES512],
+    sign: ->(alg, payload) { JSON::JWT.new(payload).sign(key_for(alg, :sign), alg.to_sym).to_s },
+    verify: ->(alg, token) { JSON::JWT.decode(token, key_for(alg, :verify), [alg.to_sym]) }
   }
 ].freeze
 
@@ -41,18 +53,16 @@ def message(error)
   "#{error.class}: #{error.message}"[0, 200]
 end
 
-def write(work, directory, result)
-  FileUtils.mkdir_p(File.join(work, directory))
-  File.write(File.join(work, directory, "#{result.fetch(:language)}.json"), JSON.pretty_generate(result))
-end
-
 libraries = LIBRARIES.map do |library|
+  supported = library.fetch(:algorithms)
   entry = { name: library.fetch(:name), version: Gem.loaded_specs.fetch(library.fetch(:gem)).version.to_s }
+  entry[:version] += " (jwt-eddsa #{Gem.loaded_specs.fetch('jwt-eddsa').version})" if library.fetch(:name) == 'jwt'
   case mode
   when 'produce'
     entry[:tokens] = {}
     entry[:errors] = {}
-    input.fetch('algorithms').each do |alg|
+    entry[:unsupported] = input.fetch('algorithms') - supported
+    (input.fetch('algorithms') & supported).each do |alg|
       entry[:tokens][alg] = input.fetch('payloads').map { |payload| library.fetch(:sign).call(alg, payload) }
     rescue StandardError, ScriptError => e
       entry[:tokens].delete(alg)
@@ -61,6 +71,8 @@ libraries = LIBRARIES.map do |library|
   when 'verify'
     tokens = JSON.parse(File.read(File.join(work, 'verify.json'))).fetch('tokens')
     entry[:results] = tokens.to_h do |item|
+      next [item.fetch('id'), { ok: false, unsupported: true }] unless supported.include?(item.fetch('alg'))
+
       library.fetch(:verify).call(item.fetch('alg'), item.fetch('token'))
       [item.fetch('id'), { ok: true }]
     rescue StandardError, ScriptError => e
@@ -72,4 +84,6 @@ libraries = LIBRARIES.map do |library|
   entry
 end
 
-write(work, mode == 'produce' ? 'produced' : 'verified', { language: 'ruby', libraries: libraries })
+directory = File.join(work, mode == 'produce' ? 'produced' : 'verified')
+FileUtils.mkdir_p(directory)
+File.write(File.join(directory, 'ruby.json'), JSON.pretty_generate({ language: 'ruby', libraries: libraries }))

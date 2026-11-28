@@ -8,15 +8,20 @@ import com.nimbusds.jose.JWSSigner;
 import com.nimbusds.jose.JWSVerifier;
 import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.crypto.ECDSAVerifier;
+import com.nimbusds.jose.crypto.Ed25519Signer;
+import com.nimbusds.jose.crypto.Ed25519Verifier;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
+import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.SecureDigestAlgorithm;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.security.Key;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -28,6 +33,7 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,34 +49,44 @@ public class Interop {
     void verify(String alg, String token) throws Exception;
   }
 
-  record Library(String name, Signer signer, Verifier verifier) {}
+  record Library(String name, List<String> algorithms, Signer signer, Verifier verifier) {}
+
+  static final List<String> ALL = List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA", "Ed25519");
+  static final ObjectMapper MAPPER = new ObjectMapper();
 
   static byte[] hmac;
   static SecretKey hmacKey;
-  static PrivateKey rsaPrivate;
-  static PublicKey rsaPublic;
-  static PrivateKey ecPrivate;
-  static PublicKey ecPublic;
+  static Map<String, String> keyForAlgorithm;
+  static final Map<String, PrivateKey> PRIVATE_KEYS = new HashMap<>();
+  static final Map<String, PublicKey> PUBLIC_KEYS = new HashMap<>();
+  static final Map<String, OctetKeyPair> OKP_PRIVATE = new HashMap<>();
+  static final Map<String, OctetKeyPair> OKP_PUBLIC = new HashMap<>();
 
   static byte[] der(String pem) {
     return Base64.getDecoder().decode(pem.replaceAll("-----[^-]+-----", "").replaceAll("\\s", ""));
   }
 
+  static String family(String alg) {
+    return keyForAlgorithm.get(alg);
+  }
+
+  static Key signingKey(String alg) {
+    return family(alg).equals("hmac") ? hmacKey : PRIVATE_KEYS.get(family(alg));
+  }
+
+  static Key verificationKey(String alg) {
+    return family(alg).equals("hmac") ? hmacKey : PUBLIC_KEYS.get(family(alg));
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
   static String jjwtSign(String alg, Map<String, Object> payload) {
-    var builder = Jwts.builder().header().type("JWT").and().claims(payload);
-    return switch (alg) {
-      case "HS256" -> builder.signWith(hmacKey, Jwts.SIG.HS256).compact();
-      case "RS256" -> builder.signWith(rsaPrivate, Jwts.SIG.RS256).compact();
-      default -> builder.signWith(ecPrivate, Jwts.SIG.ES256).compact();
-    };
+    SecureDigestAlgorithm algorithm = Jwts.SIG.get().forKey(alg);
+    return Jwts.builder().header().type("JWT").and().claims(payload).signWith(signingKey(alg), algorithm).compact();
   }
 
   static void jjwtVerify(String alg, String token) {
-    var parser = switch (alg) {
-      case "HS256" -> Jwts.parser().verifyWith(hmacKey);
-      case "RS256" -> Jwts.parser().verifyWith(rsaPublic);
-      default -> Jwts.parser().verifyWith(ecPublic);
-    };
+    var key = verificationKey(alg);
+    var parser = key instanceof SecretKey secret ? Jwts.parser().verifyWith(secret) : Jwts.parser().verifyWith((PublicKey) key);
     var jws = parser.build().parseSignedClaims(token);
     if (!alg.equals(jws.getHeader().getAlgorithm())) {
       throw new IllegalStateException("Unexpected algorithm " + jws.getHeader().getAlgorithm());
@@ -80,10 +96,11 @@ public class Interop {
   static String nimbusSign(String alg, Map<String, Object> payload) throws Exception {
     var header = new JWSHeader.Builder(JWSAlgorithm.parse(alg)).type(JOSEObjectType.JWT).build();
     var jwt = new SignedJWT(header, JWTClaimsSet.parse(payload));
-    JWSSigner signer = switch (alg) {
-      case "HS256" -> new MACSigner(hmac);
-      case "RS256" -> new RSASSASigner(rsaPrivate);
-      default -> new ECDSASigner((ECPrivateKey) ecPrivate);
+    JWSSigner signer = switch (family(alg)) {
+      case "hmac" -> new MACSigner(hmac);
+      case "rsa" -> new RSASSASigner(PRIVATE_KEYS.get("rsa"));
+      case "ed25519" -> new Ed25519Signer(OKP_PRIVATE.get("ed25519"));
+      default -> new ECDSASigner((ECPrivateKey) PRIVATE_KEYS.get(family(alg)));
     };
     jwt.sign(signer);
     return jwt.serialize();
@@ -94,10 +111,11 @@ public class Interop {
     if (!alg.equals(jwt.getHeader().getAlgorithm().getName())) {
       throw new IllegalStateException("Unexpected algorithm " + jwt.getHeader().getAlgorithm());
     }
-    JWSVerifier verifier = switch (alg) {
-      case "HS256" -> new MACVerifier(hmac);
-      case "RS256" -> new RSASSAVerifier((RSAPublicKey) rsaPublic);
-      default -> new ECDSAVerifier((ECPublicKey) ecPublic);
+    JWSVerifier verifier = switch (family(alg)) {
+      case "hmac" -> new MACVerifier(hmac);
+      case "rsa" -> new RSASSAVerifier((RSAPublicKey) PUBLIC_KEYS.get("rsa"));
+      case "ed25519" -> new Ed25519Verifier(OKP_PUBLIC.get("ed25519"));
+      default -> new ECDSAVerifier((ECPublicKey) PUBLIC_KEYS.get(family(alg)));
     };
     if (!jwt.verify(verifier)) {
       throw new IllegalStateException("Signature verification failed");
@@ -105,10 +123,15 @@ public class Interop {
   }
 
   static Algorithm auth0Algorithm(String alg) {
+    var publicKey = PUBLIC_KEYS.get(family(alg));
+    var privateKey = PRIVATE_KEYS.get(family(alg));
     return switch (alg) {
       case "HS256" -> Algorithm.HMAC256(hmac);
-      case "RS256" -> Algorithm.RSA256((RSAPublicKey) rsaPublic, (RSAPrivateKey) rsaPrivate);
-      default -> Algorithm.ECDSA256((ECPublicKey) ecPublic, (ECPrivateKey) ecPrivate);
+      case "RS256" -> Algorithm.RSA256((RSAPublicKey) publicKey, (RSAPrivateKey) privateKey);
+      case "ES256" -> Algorithm.ECDSA256((ECPublicKey) publicKey, (ECPrivateKey) privateKey);
+      case "ES384" -> Algorithm.ECDSA384((ECPublicKey) publicKey, (ECPrivateKey) privateKey);
+      case "ES512" -> Algorithm.ECDSA512((ECPublicKey) publicKey, (ECPrivateKey) privateKey);
+      default -> throw new IllegalArgumentException("Unsupported algorithm " + alg);
     };
   }
 
@@ -118,25 +141,36 @@ public class Interop {
   }
 
   @SuppressWarnings("unchecked")
+  static void loadKeys(Map<String, Object> input) throws Exception {
+    var keys = (Map<String, Map<String, Object>>) input.get("keys");
+    keyForAlgorithm = (Map<String, String>) input.get("key_for_algorithm");
+    hmac = ((String) keys.get("hmac").get("secret")).getBytes(StandardCharsets.UTF_8);
+    hmacKey = new SecretKeySpec(hmac, "HmacSHA256");
+    var factories = Map.of("rsa", "RSA", "p256", "EC", "p384", "EC", "p521", "EC", "ed25519", "Ed25519");
+    for (var entry : factories.entrySet()) {
+      var key = keys.get(entry.getKey());
+      var factory = KeyFactory.getInstance(entry.getValue());
+      PRIVATE_KEYS.put(entry.getKey(), factory.generatePrivate(new PKCS8EncodedKeySpec(der((String) key.get("private_pem")))));
+      PUBLIC_KEYS.put(entry.getKey(), factory.generatePublic(new X509EncodedKeySpec(der((String) key.get("public_pem")))));
+    }
+    var ed25519 = keys.get("ed25519");
+    OKP_PRIVATE.put("ed25519", OctetKeyPair.parse(MAPPER.writeValueAsString(ed25519.get("private_jwk"))));
+    OKP_PUBLIC.put("ed25519", OctetKeyPair.parse(MAPPER.writeValueAsString(ed25519.get("public_jwk"))));
+  }
+
+  @SuppressWarnings("unchecked")
   public static void main(String[] args) throws Exception {
     var mode = args[0];
     var work = new File(args[1]);
-    var mapper = new ObjectMapper();
-    Map<String, Object> input = mapper.readValue(new File(work, "input.json"), Map.class);
-    var keys = (Map<String, String>) input.get("keys");
-
-    hmac = keys.get("hs256").getBytes(StandardCharsets.UTF_8);
-    hmacKey = new SecretKeySpec(hmac, "HmacSHA256");
-    rsaPrivate = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(der(keys.get("rsa_private"))));
-    rsaPublic = KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der(keys.get("rsa_public"))));
-    ecPrivate = KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(der(keys.get("ec_private"))));
-    ecPublic = KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(der(keys.get("ec_public"))));
+    Map<String, Object> input = MAPPER.readValue(new File(work, "input.json"), Map.class);
+    loadKeys(input);
 
     var libraries = List.of(
-        new Library("jjwt", Interop::jjwtSign, Interop::jjwtVerify),
-        new Library("nimbus-jose-jwt", Interop::nimbusSign, Interop::nimbusVerify),
+        new Library("jjwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Interop::jjwtSign, Interop::jjwtVerify),
+        new Library("nimbus-jose-jwt", ALL, Interop::nimbusSign, Interop::nimbusVerify),
         new Library(
             "java-jwt",
+            List.of("HS256", "RS256", "ES256", "ES384", "ES512"),
             (alg, payload) -> JWT.create().withHeader(Map.of("typ", "JWT")).withPayload(payload).sign(auth0Algorithm(alg)),
             (alg, token) -> JWT.require(auth0Algorithm(alg)).build().verify(token)));
 
@@ -151,7 +185,12 @@ public class Interop {
       if (mode.equals("produce")) {
         var tokens = new LinkedHashMap<String, List<String>>();
         var errors = new LinkedHashMap<String, String>();
+        var unsupported = new ArrayList<String>();
         for (var alg : algorithms) {
+          if (!library.algorithms().contains(alg)) {
+            unsupported.add(alg);
+            continue;
+          }
           try {
             var list = new ArrayList<String>();
             for (var payload : payloads) {
@@ -164,10 +203,15 @@ public class Interop {
         }
         entry.put("tokens", tokens);
         entry.put("errors", errors);
+        entry.put("unsupported", unsupported);
       } else if (mode.equals("verify")) {
-        Map<String, Object> verify = mapper.readValue(new File(work, "verify.json"), Map.class);
+        Map<String, Object> verify = MAPPER.readValue(new File(work, "verify.json"), Map.class);
         var results = new LinkedHashMap<String, Object>();
         for (var item : (List<Map<String, String>>) verify.get("tokens")) {
+          if (!library.algorithms().contains(item.get("alg"))) {
+            results.put(item.get("id"), Map.of("ok", false, "unsupported", true));
+            continue;
+          }
           try {
             library.verifier().verify(item.get("alg"), item.get("token"));
             results.put(item.get("id"), Map.of("ok", true));
@@ -184,6 +228,6 @@ public class Interop {
 
     var directory = new File(work, mode.equals("produce") ? "produced" : "verified");
     directory.mkdirs();
-    mapper.writerWithDefaultPrettyPrinter().writeValue(new File(directory, "java.json"), Map.of("language", "java", "libraries", entries));
+    MAPPER.writerWithDefaultPrettyPrinter().writeValue(new File(directory, "java.json"), Map.of("language", "java", "libraries", entries));
   }
 }

@@ -7,85 +7,151 @@ require 'fileutils'
 work = ARGV.fetch(0, 'work')
 FileUtils.mkdir_p(work)
 
-ALGORITHMS = %w[HS256 RS256 ES256].freeze
+def b64url(data)
+  [data].pack('m0').tr('+/', '-_').delete('=')
+end
+
+def bn(value, size = nil)
+  bytes = value.to_s(2)
+  size ? bytes.rjust(size, "\x00".b) : bytes
+end
+
 HMAC_SECRET = OpenSSL::Random.random_bytes(32).unpack1('H*')
 RSA_KEY = OpenSSL::PKey::RSA.new(2048)
-EC_KEY = OpenSSL::PKey::EC.generate('prime256v1')
+EC_KEYS = {
+  'p256' => [OpenSSL::PKey::EC.generate('prime256v1'), 'P-256', 32],
+  'p384' => [OpenSSL::PKey::EC.generate('secp384r1'), 'P-384', 48],
+  'p521' => [OpenSSL::PKey::EC.generate('secp521r1'), 'P-521', 66]
+}.freeze
+ED25519_KEY = OpenSSL::PKey.generate_key('ED25519')
+
+def rsa_jwk(key)
+  public_jwk = { 'kty' => 'RSA', 'n' => b64url(bn(key.n)), 'e' => b64url(bn(key.e)) }
+  private_jwk = public_jwk.merge(
+    'd' => b64url(bn(key.d)), 'p' => b64url(bn(key.p)), 'q' => b64url(bn(key.q)),
+    'dp' => b64url(bn(key.dmp1)), 'dq' => b64url(bn(key.dmq1)), 'qi' => b64url(bn(key.iqmp))
+  )
+  [public_jwk, private_jwk]
+end
+
+def ec_jwk(key, crv, size)
+  point = key.public_key.to_bn(:uncompressed).to_s(2)
+  public_jwk = { 'kty' => 'EC', 'crv' => crv, 'x' => b64url(point[1, size]), 'y' => b64url(point[1 + size, size]) }
+  [public_jwk, public_jwk.merge('d' => b64url(bn(key.private_key, size)))]
+end
+
+def ed25519_jwk(key)
+  public_jwk = { 'kty' => 'OKP', 'crv' => 'Ed25519', 'x' => b64url(key.raw_public_key) }
+  [public_jwk, public_jwk.merge('d' => b64url(key.raw_private_key))]
+end
+
+def key_entry(key, jwks)
+  { 'private_pem' => key.private_to_pem, 'public_pem' => key.public_to_pem, 'public_jwk' => jwks[0], 'private_jwk' => jwks[1] }
+end
+
+keys = {
+  'hmac' => { 'secret' => HMAC_SECRET },
+  'rsa' => key_entry(RSA_KEY, rsa_jwk(RSA_KEY)),
+  'ed25519' => key_entry(ED25519_KEY, ed25519_jwk(ED25519_KEY))
+}
+EC_KEYS.each { |name, (key, crv, size)| keys[name] = key_entry(key, ec_jwk(key, crv, size)) }
+
+KEY_FOR_ALGORITHM = {
+  'HS256' => 'hmac', 'RS256' => 'rsa', 'PS256' => 'rsa',
+  'ES256' => 'p256', 'ES384' => 'p384', 'ES512' => 'p521',
+  'EdDSA' => 'ed25519', 'Ed25519' => 'ed25519'
+}.freeze
+ALGORITHMS = KEY_FOR_ALGORITHM.keys.freeze
+
+def ecdsa_raw(der, size)
+  OpenSSL::ASN1.decode(der).value.map { |integer| bn(integer.value, size) }.join
+end
+
+def sign(alg, input, pss_salt: :digest)
+  case alg
+  when 'HS256' then OpenSSL::HMAC.digest('SHA256', HMAC_SECRET, input)
+  when 'RS256' then RSA_KEY.sign('SHA256', input)
+  when 'PS256' then RSA_KEY.sign_pss('SHA256', input, salt_length: pss_salt, mgf1_hash: 'SHA256')
+  when 'ES256', 'ES384', 'ES512'
+    key, _, size = EC_KEYS.fetch(KEY_FOR_ALGORITHM.fetch(alg))
+    ecdsa_raw(key.sign("SHA#{alg[2, 3]}", input), size)
+  when 'EdDSA', 'Ed25519' then ED25519_KEY.sign(nil, input)
+  end
+end
 
 ENCODINGS = {
-  url: ->(data) { [data].pack('m0').tr('+/', '-_').delete('=') },
+  url: ->(data) { b64url(data) },
   url_padded: ->(data) { [data].pack('m0').tr('+/', '-_') },
   standard: ->(data) { [data].pack('m0') }
 }.freeze
 
-def sign(alg, input)
-  case alg
-  when 'HS256' then OpenSSL::HMAC.digest('SHA256', HMAC_SECRET, input)
-  when 'RS256' then RSA_KEY.sign('SHA256', input)
-  when 'ES256'
-    OpenSSL::ASN1.decode(EC_KEY.sign('SHA256', input)).value.map { |i| i.value.to_s(2).rjust(32, "\x00".b) }.join
-  end
-end
-
-def build(alg, payload, encoding)
+def build(alg, payload, encoding: :url, header: {}, signature: nil, pss_salt: :digest)
   encode = ENCODINGS.fetch(encoding)
-  header = encode.call(JSON.generate('alg' => alg, 'typ' => 'JWT'))
-  body = encode.call(JSON.generate(payload))
-  [header, body, encode.call(sign(alg, "#{header}.#{body}"))]
+  encoded_header = encode.call(JSON.generate({ 'alg' => alg, 'typ' => 'JWT' }.merge(header)))
+  encoded_payload = encode.call(JSON.generate(payload))
+  signing_input = "#{encoded_header}.#{encoded_payload}"
+  raw_signature = signature ? signature.call(signing_input) : sign(alg, signing_input, pss_salt: pss_salt)
+  [encoded_header, encoded_payload, encode.call(raw_signature)]
 end
 
-VARIANTS = {
-  'canonical' => {
-    build: ->(alg, payload) { build(alg, payload, :url) },
-    wanted: ->(_segments) { true }
-  },
-  'padded_signature' => {
-    build: lambda { |alg, payload|
-      header, body, signature = build(alg, payload, :url)
-      [header, body, signature + ('=' * (-signature.length % 4))]
-    },
-    wanted: ->(segments) { segments[2].end_with?('=') }
-  },
-  'standard_alphabet_signature' => {
-    build: lambda { |alg, payload|
-      header, body, signature = build(alg, payload, :url)
-      [header, body, signature.tr('-_', '+/')]
-    },
-    wanted: ->(segments) { segments[2].match?(%r{[+/]}) }
-  },
-  'padded_everywhere' => {
-    build: ->(alg, payload) { build(alg, payload, :url_padded) },
-    wanted: ->(segments) { segments[1].end_with?('=') && segments[2].end_with?('=') }
-  },
-  'standard_base64_everywhere' => {
-    build: ->(alg, payload) { build(alg, payload, :standard) },
-    wanted: ->(segments) { segments[1].end_with?('=') && segments[1].match?(%r{[+/]}) && segments[2].match?(%r{[+/]}) }
-  }
-}.freeze
+def high_s(input)
+  key, = EC_KEYS.fetch('p256')
+  r, s = OpenSSL::ASN1.decode(key.sign('SHA256', input)).value.map { |integer| integer.value.to_i }
+  order = key.group.order.to_i
+  s = order - s if s <= order / 2
+  bn(OpenSSL::BN.new(r), 32) + bn(OpenSSL::BN.new(s), 32)
+end
+
+ENCODING_ALGORITHMS = %w[HS256 RS256 ES256].freeze
+
+VARIANTS = [
+  ['canonical', ALGORITHMS, ->(alg, payload) { build(alg, payload) }, ->(_) { true }],
+  ['padded_signature', ENCODING_ALGORITHMS, lambda { |alg, payload|
+    header, body, signature = build(alg, payload)
+    [header, body, signature + ('=' * (-signature.length % 4))]
+  }, ->(segments) { segments[2].end_with?('=') }],
+  ['standard_alphabet_signature', ENCODING_ALGORITHMS, lambda { |alg, payload|
+    header, body, signature = build(alg, payload)
+    [header, body, signature.tr('-_', '+/')]
+  }, ->(segments) { segments[2].match?(%r{[+/]}) }],
+  ['padded_everywhere', ENCODING_ALGORITHMS, ->(alg, payload) { build(alg, payload, encoding: :url_padded) },
+   ->(segments) { segments[1].end_with?('=') && segments[2].end_with?('=') }],
+  ['standard_base64_everywhere', ENCODING_ALGORITHMS, ->(alg, payload) { build(alg, payload, encoding: :standard) },
+   ->(segments) { segments[1].end_with?('=') && segments[1].match?(%r{[+/]}) && segments[2].match?(%r{[+/]}) }],
+  ['unknown_crit', %w[HS256], lambda { |alg, payload|
+    build(alg, payload, header: { 'crit' => ['urn:example:unknown'], 'urn:example:unknown' => true })
+  }, ->(_) { true }],
+  ['alg_case', %w[HS256 Ed25519], lambda { |alg, payload|
+    other_case = alg == 'Ed25519' ? 'ED25519' : alg.downcase
+    build(alg, payload, header: { 'alg' => other_case }, signature: ->(input) { sign(alg, input) })
+  }, ->(_) { true }],
+  ['high_s', %w[ES256], ->(alg, payload) { build(alg, payload, signature: ->(input) { high_s(input) }) }, ->(_) { true }],
+  ['der_signature', %w[ES256], lambda { |alg, payload|
+    build(alg, payload, signature: ->(input) { EC_KEYS.fetch('p256').first.sign('SHA256', input) })
+  }, ->(_) { true }],
+  ['pss_salt_zero', %w[PS256], ->(alg, payload) { build(alg, payload, pss_salt: 0) }, ->(_) { true }],
+  ['pss_salt_max', %w[PS256], ->(alg, payload) { build(alg, payload, pss_salt: :max) }, ->(_) { true }]
+].freeze
 
 CLAIMS = { 'sub' => 'interop', 'iat' => 1_700_000_000, 'exp' => 4_102_444_800 }.freeze
 
-cases = ALGORITHMS.product(VARIANTS.keys).map do |alg, variant|
-  definition = VARIANTS.fetch(variant)
-  segments = (0..1000).lazy.map do |nonce|
-    definition[:build].call(alg, CLAIMS.merge('case' => variant, 'nonce' => nonce, 'data' => '?>~' * (1 + (nonce % 3))))
-  end.find { |candidate| definition[:wanted].call(candidate) }
-  raise "Could not build #{variant} for #{alg}" unless segments
+cases = VARIANTS.flat_map do |variant, algorithms, builder, wanted|
+  algorithms.map do |alg|
+    segments = (0..1000).lazy.map do |nonce|
+      builder.call(alg, CLAIMS.merge('case' => variant, 'nonce' => nonce, 'data' => '?>~' * (1 + (nonce % 3))))
+    end.find { |candidate| wanted.call(candidate) }
+    raise "Could not build #{variant} for #{alg}" unless segments
 
-  { 'id' => "case #{alg} #{variant}", 'source' => 'case', 'alg' => alg, 'variant' => variant, 'token' => segments.join('.') }
+    { 'id' => "case #{alg} #{variant}", 'source' => 'case', 'alg' => alg, 'variant' => variant, 'token' => segments.join('.') }
+  end
 end
 
 payloads = (0...12).map { |n| CLAIMS.merge('n' => n, 'data' => '?>~' * n) }
 
 input = {
   'algorithms' => ALGORITHMS,
-  'keys' => {
-    'hs256' => HMAC_SECRET,
-    'rsa_private' => RSA_KEY.private_to_pem,
-    'rsa_public' => RSA_KEY.public_to_pem,
-    'ec_private' => EC_KEY.private_to_pem,
-    'ec_public' => EC_KEY.public_to_pem
-  },
+  'key_for_algorithm' => KEY_FOR_ALGORITHM,
+  'keys' => keys,
   'payloads' => payloads,
   'cases' => cases
 }

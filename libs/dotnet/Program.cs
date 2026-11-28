@@ -11,29 +11,31 @@ var mode = args[0];
 var work = args[1];
 var input = JsonNode.Parse(File.ReadAllText(Path.Combine(work, "input.json")));
 var keys = input["keys"];
+var keyForAlgorithm = input["key_for_algorithm"];
+string Family(string alg) => (string)keyForAlgorithm[alg];
 
-var hmac = Encoding.UTF8.GetBytes((string)keys["hs256"]);
+var hmac = Encoding.UTF8.GetBytes((string)keys["hmac"]["secret"]);
 var rsaPrivate = RSA.Create();
-rsaPrivate.ImportFromPem((string)keys["rsa_private"]);
+rsaPrivate.ImportFromPem((string)keys["rsa"]["private_pem"]);
 var rsaPublic = RSA.Create();
-rsaPublic.ImportFromPem((string)keys["rsa_public"]);
-var ecPrivate = ECDsa.Create();
-ecPrivate.ImportFromPem((string)keys["ec_private"]);
-var ecPublic = ECDsa.Create();
-ecPublic.ImportFromPem((string)keys["ec_public"]);
-
-SecurityKey IdentityKey(string alg, bool signing) => alg switch
+rsaPublic.ImportFromPem((string)keys["rsa"]["public_pem"]);
+var ecPrivate = new Dictionary<string, ECDsa>();
+var ecPublic = new Dictionary<string, ECDsa>();
+foreach (var name in new[] { "p256", "p384", "p521" })
 {
-    "HS256" => new SymmetricSecurityKey(hmac),
-    "RS256" => new RsaSecurityKey(signing ? rsaPrivate : rsaPublic),
-    _ => new ECDsaSecurityKey(signing ? ecPrivate : ecPublic),
-};
+    ecPrivate[name] = ECDsa.Create();
+    ecPrivate[name].ImportFromPem((string)keys[name]["private_pem"]);
+    ecPublic[name] = ECDsa.Create();
+    ecPublic[name].ImportFromPem((string)keys[name]["public_pem"]);
+}
 
-string IdentityAlgorithm(string alg) => alg switch
+var identityAlgorithms = new[] { "HS256", "RS256", "PS256", "ES256", "ES384", "ES512" };
+
+SecurityKey IdentityKey(string alg, bool signing) => Family(alg) switch
 {
-    "HS256" => SecurityAlgorithms.HmacSha256,
-    "RS256" => SecurityAlgorithms.RsaSha256,
-    _ => SecurityAlgorithms.EcdsaSha256,
+    "hmac" => new SymmetricSecurityKey(hmac),
+    "rsa" => new RsaSecurityKey(signing ? rsaPrivate : rsaPublic),
+    var name => new ECDsaSecurityKey(signing ? ecPrivate[name] : ecPublic[name]),
 };
 
 object Clr(JsonNode node) => node switch
@@ -49,31 +51,26 @@ Dictionary<string, object> Claims(JsonNode payload) =>
 SecurityTokenDescriptor Descriptor(string alg, JsonNode payload) => new()
 {
     Claims = Claims(payload),
-    SigningCredentials = new SigningCredentials(IdentityKey(alg, true), IdentityAlgorithm(alg)),
+    SigningCredentials = new SigningCredentials(IdentityKey(alg, true), alg),
 };
 
 TokenValidationParameters Validation(string alg) => new()
 {
     IssuerSigningKey = IdentityKey(alg, false),
-    ValidAlgorithms = new[] { IdentityAlgorithm(alg) },
+    ValidAlgorithms = new[] { alg },
     ValidateIssuer = false,
     ValidateAudience = false,
     ValidateLifetime = false,
 };
 
-object JoseKey(string alg, bool signing) => alg switch
+object JoseKey(string alg, bool signing) => Family(alg) switch
 {
-    "HS256" => hmac,
-    "RS256" => signing ? rsaPrivate : rsaPublic,
-    _ => signing ? ecPrivate : ecPublic,
+    "hmac" => hmac,
+    "rsa" => signing ? rsaPrivate : rsaPublic,
+    var name => signing ? ecPrivate[name] : ecPublic[name],
 };
 
-Jose.JwsAlgorithm JoseAlgorithm(string alg) => alg switch
-{
-    "HS256" => Jose.JwsAlgorithm.HS256,
-    "RS256" => Jose.JwsAlgorithm.RS256,
-    _ => Jose.JwsAlgorithm.ES256,
-};
+Jose.JwsAlgorithm JoseAlgorithm(string alg) => Enum.Parse<Jose.JwsAlgorithm>(alg);
 
 string Version(Type type)
 {
@@ -89,11 +86,12 @@ string Message(Exception error)
     return text.Length > 200 ? text[..200] : text;
 }
 
-var libraries = new List<(string Name, string Version, Func<string, JsonNode, string> Sign, Func<string, string, Task> Verify)>
+var libraries = new List<(string Name, string Version, string[] Algorithms, Func<string, JsonNode, string> Sign, Func<string, string, Task> Verify)>
 {
     (
         "Microsoft.IdentityModel.JsonWebTokens",
         Version(typeof(JsonWebTokenHandler)),
+        identityAlgorithms,
         (alg, payload) => new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(Descriptor(alg, payload)),
         async (alg, token) =>
         {
@@ -104,6 +102,7 @@ var libraries = new List<(string Name, string Version, Func<string, JsonNode, st
     (
         "System.IdentityModel.Tokens.Jwt",
         Version(typeof(JwtSecurityTokenHandler)),
+        identityAlgorithms,
         (alg, payload) => new JwtSecurityTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateEncodedJwt(Descriptor(alg, payload)),
         (alg, token) =>
         {
@@ -114,6 +113,7 @@ var libraries = new List<(string Name, string Version, Func<string, JsonNode, st
     (
         "jose-jwt",
         Version(typeof(Jose.JWT)),
+        identityAlgorithms,
         (alg, payload) => Jose.JWT.Encode(payload.ToJsonString(), JoseKey(alg, true), JoseAlgorithm(alg), new Dictionary<string, object> { ["typ"] = "JWT" }),
         (alg, token) =>
         {
@@ -131,9 +131,15 @@ foreach (var library in libraries)
     {
         var tokens = new JsonObject();
         var errors = new JsonObject();
+        var unsupported = new JsonArray();
         foreach (var algNode in input["algorithms"].AsArray())
         {
             var alg = (string)algNode;
+            if (!library.Algorithms.Contains(alg))
+            {
+                unsupported.Add(alg);
+                continue;
+            }
             try
             {
                 var list = new JsonArray();
@@ -147,6 +153,7 @@ foreach (var library in libraries)
         }
         entry["tokens"] = tokens;
         entry["errors"] = errors;
+        entry["unsupported"] = unsupported;
     }
     else if (mode == "verify")
     {
@@ -155,9 +162,15 @@ foreach (var library in libraries)
         foreach (var item in verify["tokens"].AsArray())
         {
             var id = (string)item["id"];
+            var alg = (string)item["alg"];
+            if (!library.Algorithms.Contains(alg))
+            {
+                results[id] = new JsonObject { ["ok"] = false, ["unsupported"] = true };
+                continue;
+            }
             try
             {
-                await library.Verify((string)item["alg"], (string)item["token"]);
+                await library.Verify(alg, (string)item["token"]);
                 results[id] = new JsonObject { ["ok"] = true };
             }
             catch (Exception error)

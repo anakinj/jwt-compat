@@ -4,17 +4,22 @@ Checks how JWT libraries in different languages handle each other's tokens, and 
 
 ## What it checks
 
-1. **Tokens each library creates.** Every library signs the same payloads with HS256, RS256 and ES256. Each token is checked for being base64url without padding.
+1. **Tokens each library creates.** Every library signs the same payloads with each of HS256, RS256, PS256, ES256, ES384, ES512, EdDSA and Ed25519 ([RFC 9864](https://www.rfc-editor.org/rfc/rfc9864)) it supports. Each token is checked for being base64url without padding, and for naming the algorithm that was asked for in its header.
 2. **Tokens from every other library.** Every library verifies a sample of the tokens the others created.
-3. **The same token written in different ways.** Every library tries to verify a token that is
+3. **The same token written in different ways.** Every library tries to verify an HS256, RS256 and ES256 token that is
    - written normally,
    - given a padded signature,
    - given `+` and `/` in the signature,
    - padded in all three parts, as AWS Application Load Balancer does,
    - written in standard Base64 in all three parts.
+4. **Other edge cases.** Every library tries to verify
+   - a token whose `crit` header lists an unknown extension,
+   - a token whose `alg` is written in another case, `hs256` or `ED25519`,
+   - an ES256 token with a high `s` value, and one with a DER-encoded signature,
+   - a PS256 token with an empty salt, and one with the longest possible salt.
 
-   Each version carries a valid signature over its parts exactly as written.
-4. **JWKS from identity providers.** The public keys of well-known providers are checked for padding or the standard alphabet in values that should be base64url.
+   Every hand-built token carries a valid signature over its parts exactly as written.
+5. **JWKS from identity providers.** The public keys of well-known providers are checked for padding or the standard alphabet in values that should be base64url.
 
 ## Libraries
 

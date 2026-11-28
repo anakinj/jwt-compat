@@ -8,19 +8,14 @@ use Composer\InstalledVersions;
 use Firebase\JWT\JWT as FirebaseJWT;
 use Firebase\JWT\Key as FirebaseKey;
 use Jose\Component\Core\AlgorithmManager;
+use Jose\Component\Core\JWK;
 use Jose\Component\KeyManagement\JWKFactory;
-use Jose\Component\Signature\Algorithm\ES256 as WebTokenES256;
-use Jose\Component\Signature\Algorithm\HS256 as WebTokenHS256;
-use Jose\Component\Signature\Algorithm\RS256 as WebTokenRS256;
 use Jose\Component\Signature\JWSBuilder;
 use Jose\Component\Signature\JWSVerifier;
 use Jose\Component\Signature\Serializer\CompactSerializer;
 use Lcobucci\JWT\Encoding\ChainedFormatter;
 use Lcobucci\JWT\Encoding\JoseEncoder;
-use Lcobucci\JWT\Signer\Ecdsa\Sha256 as LcobucciES256;
-use Lcobucci\JWT\Signer\Hmac\Sha256 as LcobucciHS256;
 use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Signer\Rsa\Sha256 as LcobucciRS256;
 use Lcobucci\JWT\Token\Builder as LcobucciBuilder;
 use Lcobucci\JWT\Token\Parser as LcobucciParser;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
@@ -29,25 +24,76 @@ use Lcobucci\JWT\Validation\Validator as LcobucciValidator;
 [, $mode, $work] = $argv;
 $input = json_decode(file_get_contents($work . '/input.json'), true, 512, JSON_THROW_ON_ERROR);
 $keys = $input['keys'];
+$keyForAlgorithm = $input['key_for_algorithm'];
 
-function key_for(string $alg, bool $signing): string
+function family(string $alg): string
+{
+    global $keyForAlgorithm;
+
+    return $keyForAlgorithm[$alg];
+}
+
+function key_entry(string $alg): array
 {
     global $keys;
 
-    return match ($alg) {
-        'HS256' => $keys['hs256'],
-        'RS256' => $signing ? $keys['rsa_private'] : $keys['rsa_public'],
-        'ES256' => $signing ? $keys['ec_private'] : $keys['ec_public'],
-    };
+    return $keys[family($alg)];
+}
+
+function pem_key(string $alg, bool $signing): string
+{
+    $entry = key_entry($alg);
+    if (family($alg) === 'hmac') {
+        return $entry['secret'];
+    }
+
+    return $signing ? $entry['private_pem'] : $entry['public_pem'];
+}
+
+function b64url_decode(string $value): string
+{
+    return base64_decode(strtr($value, '-_', '+/') . str_repeat('=', (4 - strlen($value) % 4) % 4), true);
+}
+
+function sodium_keys(): array
+{
+    global $keys;
+    $pair = sodium_crypto_sign_seed_keypair(b64url_decode($keys['ed25519']['private_jwk']['d']));
+
+    return [sodium_crypto_sign_secretkey($pair), sodium_crypto_sign_publickey($pair)];
+}
+
+function firebase_key(string $alg, bool $signing): string
+{
+    if (family($alg) !== 'ed25519') {
+        return pem_key($alg, $signing);
+    }
+    [$secret, $public] = sodium_keys();
+
+    return base64_encode($signing ? $secret : $public);
 }
 
 function lcobucci_signer(string $alg): object
 {
     return match ($alg) {
-        'HS256' => new LcobucciHS256(),
-        'RS256' => new LcobucciRS256(),
-        'ES256' => new LcobucciES256(),
+        'HS256' => new Lcobucci\JWT\Signer\Hmac\Sha256(),
+        'RS256' => new Lcobucci\JWT\Signer\Rsa\Sha256(),
+        'ES256' => new Lcobucci\JWT\Signer\Ecdsa\Sha256(),
+        'ES384' => new Lcobucci\JWT\Signer\Ecdsa\Sha384(),
+        'ES512' => new Lcobucci\JWT\Signer\Ecdsa\Sha512(),
+        'EdDSA' => new Lcobucci\JWT\Signer\Eddsa(),
     };
+}
+
+function lcobucci_key(string $alg, bool $signing): InMemory
+{
+    if (family($alg) === 'ed25519') {
+        [$secret, $public] = sodium_keys();
+
+        return InMemory::base64Encoded(base64_encode($signing ? $secret : $public));
+    }
+
+    return InMemory::plainText(pem_key($alg, $signing));
 }
 
 function lcobucci_sign(string $alg, array $payload): string
@@ -62,29 +108,33 @@ function lcobucci_sign(string $alg, array $payload): string
         }
     }
 
-    return $builder->getToken(lcobucci_signer($alg), InMemory::plainText(key_for($alg, true)))->toString();
+    return $builder->getToken(lcobucci_signer($alg), lcobucci_key($alg, true))->toString();
 }
 
 function lcobucci_verify(string $alg, string $token): void
 {
     $parsed = (new LcobucciParser(new JoseEncoder()))->parse($token);
-    (new LcobucciValidator())->assert($parsed, new SignedWith(lcobucci_signer($alg), InMemory::plainText(key_for($alg, false))));
+    (new LcobucciValidator())->assert($parsed, new SignedWith(lcobucci_signer($alg), lcobucci_key($alg, false)));
 }
 
 function web_token_manager(string $alg): AlgorithmManager
 {
-    return new AlgorithmManager([
-        match ($alg) {
-            'HS256' => new WebTokenHS256(),
-            'RS256' => new WebTokenRS256(),
-            'ES256' => new WebTokenES256(),
-        },
-    ]);
+    $class = 'Jose\\Component\\Signature\\Algorithm\\' . $alg;
+    if (!class_exists($class)) {
+        throw new RuntimeException("No algorithm class {$class}");
+    }
+
+    return new AlgorithmManager([new $class()]);
 }
 
-function web_token_key(string $alg, bool $signing): object
+function web_token_key(string $alg, bool $signing): JWK
 {
-    return $alg === 'HS256' ? JWKFactory::createFromSecret(key_for($alg, $signing)) : JWKFactory::createFromKey(key_for($alg, $signing));
+    if (family($alg) === 'hmac') {
+        return JWKFactory::createFromSecret(pem_key($alg, $signing));
+    }
+    $entry = key_entry($alg);
+
+    return new JWK($signing ? $entry['private_jwk'] : $entry['public_jwk']);
 }
 
 function web_token_sign(string $alg, array $payload): string
@@ -117,18 +167,21 @@ function message(Throwable $error): string
 $libraries = [
     [
         'name' => 'firebase/php-jwt',
-        'sign' => fn (string $alg, array $payload): string => FirebaseJWT::encode($payload, key_for($alg, true), $alg),
+        'algorithms' => ['HS256', 'RS256', 'ES256', 'ES384', 'EdDSA'],
+        'sign' => fn (string $alg, array $payload): string => FirebaseJWT::encode($payload, firebase_key($alg, true), $alg),
         'verify' => function (string $alg, string $token): void {
-            FirebaseJWT::decode($token, new FirebaseKey(key_for($alg, false), $alg));
+            FirebaseJWT::decode($token, new FirebaseKey(firebase_key($alg, false), $alg));
         },
     ],
     [
         'name' => 'lcobucci/jwt',
+        'algorithms' => ['HS256', 'RS256', 'ES256', 'ES384', 'ES512', 'EdDSA'],
         'sign' => 'lcobucci_sign',
         'verify' => 'lcobucci_verify',
     ],
     [
         'name' => 'web-token/jwt-library',
+        'algorithms' => ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512', 'EdDSA', 'Ed25519'],
         'sign' => 'web_token_sign',
         'verify' => 'web_token_verify',
     ],
@@ -140,7 +193,8 @@ foreach ($libraries as $library) {
     if ($mode === 'produce') {
         $entry['tokens'] = new stdClass();
         $entry['errors'] = new stdClass();
-        foreach ($input['algorithms'] as $alg) {
+        $entry['unsupported'] = array_values(array_diff($input['algorithms'], $library['algorithms']));
+        foreach (array_intersect($input['algorithms'], $library['algorithms']) as $alg) {
             try {
                 $entry['tokens']->{$alg} = array_map(fn (array $payload): string => $library['sign']($alg, $payload), $input['payloads']);
             } catch (Throwable $error) {
@@ -151,6 +205,10 @@ foreach ($libraries as $library) {
         $verify = json_decode(file_get_contents($work . '/verify.json'), true, 512, JSON_THROW_ON_ERROR);
         $entry['results'] = new stdClass();
         foreach ($verify['tokens'] as $item) {
+            if (!in_array($item['alg'], $library['algorithms'], true)) {
+                $entry['results']->{$item['id']} = ['ok' => false, 'unsupported' => true];
+                continue;
+            }
             try {
                 $library['verify']($item['alg'], $item['token']);
                 $entry['results']->{$item['id']} = ['ok' => true];

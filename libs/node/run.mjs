@@ -7,9 +7,13 @@ import { createSigner, createVerifier } from 'fast-jwt';
 const [mode, work] = process.argv.slice(2);
 const input = JSON.parse(fs.readFileSync(path.join(work, 'input.json'), 'utf8'));
 const keys = input.keys;
+const keyName = (alg) => input.key_for_algorithm[alg];
 
-const signingKeys = { HS256: keys.hs256, RS256: keys.rsa_private, ES256: keys.ec_private };
-const verificationKeys = { HS256: keys.hs256, RS256: keys.rsa_public, ES256: keys.ec_public };
+const pemKey = (alg, use) => {
+  const entry = keys[keyName(alg)];
+  if (keyName(alg) === 'hmac') return entry.secret;
+  return use === 'sign' ? entry.private_pem : entry.public_pem;
+};
 
 const version = (name) =>
   JSON.parse(fs.readFileSync(new URL(`./node_modules/${name}/package.json`, import.meta.url), 'utf8')).version;
@@ -17,20 +21,22 @@ const version = (name) =>
 const message = (error) => `${error?.name ?? 'Error'}: ${error?.message ?? error}`.slice(0, 200);
 
 const joseKey = async (alg, use) => {
-  if (alg === 'HS256') return new TextEncoder().encode(keys.hs256);
-  return use === 'sign' ? jose.importPKCS8(signingKeys[alg], alg) : jose.importSPKI(verificationKeys[alg], alg);
+  if (keyName(alg) === 'hmac') return new TextEncoder().encode(keys.hmac.secret);
+  return use === 'sign' ? jose.importPKCS8(pemKey(alg, 'sign'), alg) : jose.importSPKI(pemKey(alg, 'verify'), alg);
 };
 
 const libraries = [
   {
     name: 'jsonwebtoken',
-    sign: async (alg, payload) => jsonwebtoken.sign(payload, signingKeys[alg], { algorithm: alg }),
+    algorithms: ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512'],
+    sign: async (alg, payload) => jsonwebtoken.sign(payload, pemKey(alg, 'sign'), { algorithm: alg }),
     verify: async (alg, token) => {
-      jsonwebtoken.verify(token, verificationKeys[alg], { algorithms: [alg] });
+      jsonwebtoken.verify(token, pemKey(alg, 'verify'), { algorithms: [alg] });
     },
   },
   {
     name: 'jose',
+    algorithms: ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512', 'EdDSA', 'Ed25519'],
     sign: async (alg, payload) =>
       new jose.SignJWT(payload).setProtectedHeader({ alg, typ: 'JWT' }).sign(await joseKey(alg, 'sign')),
     verify: async (alg, token) => {
@@ -39,9 +45,10 @@ const libraries = [
   },
   {
     name: 'fast-jwt',
-    sign: async (alg, payload) => createSigner({ key: signingKeys[alg], algorithm: alg })(payload),
+    algorithms: ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512', 'EdDSA'],
+    sign: async (alg, payload) => createSigner({ key: pemKey(alg, 'sign'), algorithm: alg })(payload),
     verify: async (alg, token) => {
-      createVerifier({ key: verificationKeys[alg], algorithms: [alg] })(token);
+      createVerifier({ key: pemKey(alg, 'verify'), algorithms: [alg] })(token);
     },
   },
 ];
@@ -52,7 +59,8 @@ for (const library of libraries) {
   if (mode === 'produce') {
     entry.tokens = {};
     entry.errors = {};
-    for (const alg of input.algorithms) {
+    entry.unsupported = input.algorithms.filter((alg) => !library.algorithms.includes(alg));
+    for (const alg of input.algorithms.filter((alg) => library.algorithms.includes(alg))) {
       try {
         const tokens = [];
         for (const payload of input.payloads) tokens.push(await library.sign(alg, structuredClone(payload)));
@@ -65,6 +73,10 @@ for (const library of libraries) {
     const { tokens } = JSON.parse(fs.readFileSync(path.join(work, 'verify.json'), 'utf8'));
     entry.results = {};
     for (const item of tokens) {
+      if (!library.algorithms.includes(item.alg)) {
+        entry.results[item.id] = { ok: false, unsupported: true };
+        continue;
+      }
       try {
         await library.verify(item.alg, item.token);
         entry.results[item.id] = { ok: true };
