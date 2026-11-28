@@ -16,5 +16,11 @@ case $language in
   php) composer update --no-interaction --no-progress ;;
   rust) cargo build --release ;;
   ruby) bundle install ;;
+  cpp)
+    tag=$(git ls-remote --tags --refs --sort=-v:refname https://github.com/Thalhammer/jwt-cpp 'v*' | sed 's|.*refs/tags/||' | sed '/-/d' | head -1)
+    rm -rf deps/jwt-cpp
+    git clone --quiet --depth 1 --branch "$tag" https://github.com/Thalhammer/jwt-cpp deps/jwt-cpp
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DJWT_CPP_VERSION="${tag#v}"
+    cmake --build build --parallel ;;
   *) echo "Unknown language $language" >&2; exit 1 ;;
 esac

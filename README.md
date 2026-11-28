@@ -36,6 +36,7 @@ The report explains why each check matters, with a link to the RFC section behin
 | .NET | [Microsoft.IdentityModel.JsonWebTokens and System.IdentityModel.Tokens.Jwt](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet), [jose-jwt](https://github.com/dvsekhvalnov/jose-jwt), [JWT](https://github.com/jwt-dotnet/jwt) |
 | PHP | [firebase/php-jwt](https://github.com/firebase/php-jwt), [lcobucci/jwt](https://github.com/lcobucci/jwt), [web-token/jwt-library](https://github.com/web-token/jwt-library) |
 | Rust | [jsonwebtoken](https://github.com/Keats/jsonwebtoken), [josekit](https://github.com/hidekatsu-izuno/josekit-rs), [jwt-simple](https://github.com/jedisct1/rust-jwt-simple) |
+| C++ | [jwt-cpp](https://github.com/Thalhammer/jwt-cpp) |
 | Ruby | [jwt](https://github.com/jwt/ruby-jwt) with [jwt-eddsa](https://github.com/jwt/ruby-jwt-eddsa), [json-jwt](https://github.com/nov/json-jwt), and the ML-DSA extensions [jwt-pq](https://github.com/marcelopazzo/jwt-pq) and [pq_crypto-jwt](https://github.com/roman-haidarov/pq_crypto-jwt), each in its own process |
 
 The latest release of each library is installed on every run.

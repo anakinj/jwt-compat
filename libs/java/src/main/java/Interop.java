@@ -257,7 +257,7 @@ public class Interop {
       case "RS256" -> io.fusionauth.jwt.rsa.RSAVerifier.newVerifier(pem(alg, false));
       case "PS256" -> io.fusionauth.jwt.rsa.RSAPSSVerifier.newVerifier(pem(alg, false));
       case "ES256", "ES384", "ES512" -> io.fusionauth.jwt.ec.ECVerifier.newVerifier(pem(alg, false));
-      case "EdDSA" -> io.fusionauth.jwt.ed.EdDSAVerifier.newVerifier(pem(alg, false));
+      case "EdDSA" -> io.fusionauth.jwt.ed.EdDSAVerifier.newVerifier((PublicKey) verificationKey(alg));
       default -> throw new IllegalArgumentException("Unsupported algorithm " + alg);
     };
   }

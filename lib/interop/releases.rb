@@ -60,18 +60,32 @@ module Interop
         get("https://crates.io/api/v1/crates/#{package}/#{version}").dig('version', 'created_at')
       end
 
+      def github(package, version)
+        headers = ENV['GITHUB_TOKEN'] ? { 'Authorization' => "Bearer #{ENV.fetch('GITHUB_TOKEN')}" } : {}
+        ["v#{version}", version].each do |tag|
+          return get("https://api.github.com/repos/#{package}/releases/tags/#{tag}", headers)['published_at']
+        rescue StandardError
+          next
+        end
+        nil
+      end
+
+      def hex(package, version)
+        get("https://hex.pm/api/packages/#{package}/releases/#{version}")['inserted_at']
+      end
+
       def rubygems(package, version)
         get("https://rubygems.org/api/v1/versions/#{package}.json").find { |release| release['number'] == version }&.fetch('created_at')
       end
 
       private
 
-      def get(url, redirects = 3)
+      def get(url, headers = {}, redirects = 3)
         uri = URI(url)
         response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 20) do |http|
-          http.get(uri.request_uri, 'User-Agent' => 'jwt-interop', 'Accept' => 'application/json')
+          http.get(uri.request_uri, { 'User-Agent' => 'jwt-interop', 'Accept' => 'application/json' }.merge(headers))
         end
-        return get(URI.join(url, response['location']).to_s, redirects - 1) if response.is_a?(Net::HTTPRedirection) && redirects.positive?
+        return get(URI.join(url, response['location']).to_s, headers, redirects - 1) if response.is_a?(Net::HTTPRedirection) && redirects.positive?
         raise "HTTP #{response.code} from #{uri.host}" unless response.is_a?(Net::HTTPSuccess)
 
         JSON.parse(response.body)

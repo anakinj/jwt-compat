@@ -3,6 +3,7 @@
 module Interop
   # Where each library's source lives, and where its releases are published
   LIBRARIES = {
+    'cpp/jwt-cpp' => { 'url' => 'https://github.com/Thalhammer/jwt-cpp', 'registry' => 'github', 'package' => 'Thalhammer/jwt-cpp' },
     'dotnet/Microsoft.IdentityModel.JsonWebTokens' => {
       'url' => 'https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet',
       'registry' => 'nuget', 'package' => 'Microsoft.IdentityModel.JsonWebTokens'

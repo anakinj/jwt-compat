@@ -15,5 +15,6 @@ case $language in
   php) php run.php "$mode" "$work" ;;
   rust) cargo run --release --quiet -- "$mode" "$work" ;;
   ruby) bundle exec ruby run.rb "$mode" "$work" ;;
+  cpp) build/jwt-interop "$mode" "$work" ;;
   *) echo "Unknown language $language" >&2; exit 1 ;;
 esac
