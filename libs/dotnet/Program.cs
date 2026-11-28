@@ -117,7 +117,7 @@ IList<SecurityKey> SigningKeys(string jwks)
 
 void IdentityJwk(string jwk)
 {
-    if (new JsonWebKeySet($"{{\"keys\":[{jwk}]}}").GetSigningKeys().Count != 1)
+    if (new JsonWebKeySet($"{{\"keys\":[{jwk}]}}").GetSigningKeys().Count == 0)
         throw new Exception("IdentityModel cannot use the key for signatures");
 }
 
