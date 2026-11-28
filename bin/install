@@ -8,7 +8,10 @@ case $language in
   node) npm install --no-audit --no-fund ;;
   python) python -m pip install --quiet -r requirements.txt ;;
   go) go mod tidy ;;
-  java) mvn --batch-mode --quiet compile ;;
+  java)
+    mvn --batch-mode --quiet org.codehaus.mojo:versions-maven-plugin:2.25.3:update-properties \
+      -DgenerateBackupPoms=false -DallowMajorUpdates=false '-Dmaven.version.ignore=.*-.*'
+    mvn --batch-mode --quiet compile ;;
   dotnet) dotnet build --configuration Release --nologo ;;
   php) composer update --no-interaction --no-progress ;;
   rust) cargo build --release ;;
