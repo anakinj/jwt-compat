@@ -31,6 +31,8 @@ runs:
       with:
         distribution: temurin
         java-version: "21"
+        cache: maven
+        cache-dependency-path: libs/java/pom.xml
 
     - if: inputs.language == 'dotnet'
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
