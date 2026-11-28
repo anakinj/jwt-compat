@@ -204,18 +204,40 @@ end
 if jwks
   out << '## JWKS from identity providers'
   out << ''
-  out << 'Base64url members (`n`, `e`, `x`, `y`, `k`, `x5t` and so on) were checked for padding and the standard alphabet. `x5c` uses standard Base64 by design and was only checked for being valid.'
+  out << 'The keys each provider publishes, found through its OpenID Connect discovery document.'
   out << ''
-  out << '| Provider | Keys | Result |'
-  out << '| --- | --- | --- |'
+  out << '- **Key types:** the key type with its size or curve. ⚠️ marks RSA keys shorter than 2048 bits.'
+  out << '- **`alg` and `use`:** the values set on the keys. Without `alg`, a library has to pick the algorithm from the token or its own settings.'
+  out << '- **Certificates:** `x5c` holds the certificate chain, and `x5t` and `x5t#S256` are certificate thumbprints.'
+  out << '- **Other members:** members that are not defined in RFC 7517 or RFC 7518.'
+  out << '- **Encoding:** base64url members (`n`, `e`, `x`, `y`, `k`, `x5t` and so on) were checked for padding and the standard alphabet. `x5c` uses standard Base64 by design and was only checked for being valid.'
+  out << ''
+  out << '| Provider | Keys | Key types | `alg` | `use` | Certificates | Other members | Encoding |'
+  out << '| --- | --- | --- | --- | --- | --- | --- | --- |'
+  tally = lambda do |values|
+    values.tally.map { |value, count| count > 1 ? "#{value} ×#{count}" : value.to_s }.join(', ')
+  end
   jwks.fetch('providers').each do |provider|
     if provider['error']
-      out << "| #{provider['provider']} | – | ❓ #{cell(provider['error'])} |"
-    else
-      findings = provider['findings']
-      result = findings.empty? ? '✅' : "⚠️ #{cell(findings.first(5).join('; '))}#{findings.size > 5 ? " and #{findings.size - 5} more" : ''}"
-      out << "| [#{provider['provider']}](#{provider['jwks_uri']}) | #{provider['keys']} | #{result} |"
+      out << "| #{provider['provider']} | – | – | – | – | – | – | ❓ #{cell(provider['error'])} |"
+      next
     end
+    keys = provider.fetch('key_details', [])
+    types = keys.map do |key|
+      bits = key['type'][/\ARSA (\d+)\z/, 1]
+      bits && bits.to_i < 2048 ? "#{key['type']} ⚠️" : key['type']
+    end
+    certificates = %w[x5c x5t x5t#S256].filter_map do |member|
+      count = keys.count { |key| key['members'].include?(member) }
+      "`#{member}` ×#{count}" if count.positive?
+    end
+    extra = keys.flat_map { |key| key['extra_members'] }
+    extra += ['key_ops'] if keys.any? { |key| key['key_ops'] }
+    findings = provider['findings']
+    encoding = findings.empty? ? '✅' : "⚠️ #{cell(findings.first(3).join('; '))}#{findings.size > 3 ? " and #{findings.size - 3} more" : ''}"
+    out << "| [#{provider['provider']}](#{provider['jwks_uri']}) | #{keys.size} | #{tally.call(types)} | " \
+           "#{tally.call(keys.map { |key| key['alg'] || 'not set' })} | #{tally.call(keys.map { |key| key['use'] || 'not set' })} | " \
+           "#{certificates.empty? ? '–' : certificates.join(', ')} | #{extra.empty? ? '–' : extra.uniq.map { |member| "`#{member}`" }.join(', ')} | #{encoding} |"
   end
   out << ''
 end

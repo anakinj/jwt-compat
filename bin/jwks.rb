@@ -4,6 +4,7 @@ require 'json'
 require 'net/http'
 require 'uri'
 require 'fileutils'
+require 'openssl'
 
 work = ARGV.fetch(0, 'work')
 FileUtils.mkdir_p(work)
@@ -59,16 +60,48 @@ def check_key(key)
   findings
 end
 
+STANDARD_MEMBERS = %w[kty use key_ops alg kid x5u x5c x5t x5t#S256 n e d p q dp dq qi oth crv x y k].freeze
+
+def b64url_decode(value)
+  (value + ('=' * (-value.length % 4))).tr('-_', '+/').unpack1('m0')
+end
+
+def key_type(key)
+  case key['kty']
+  when 'RSA'
+    bits = key['n'].is_a?(String) ? OpenSSL::BN.new(b64url_decode(key['n']), 2).num_bits : nil
+    bits ? "RSA #{bits}" : 'RSA'
+  when 'EC', 'OKP' then [key['kty'], key['crv']].compact.join(' ')
+  else key['kty'].to_s
+  end
+rescue StandardError
+  key['kty'].to_s
+end
+
+def describe(key)
+  {
+    'kid' => key['kid'],
+    'type' => key_type(key),
+    'alg' => key['alg'],
+    'use' => key['use'],
+    'key_ops' => key['key_ops'],
+    'members' => key.keys.sort,
+    'x5c_certificates' => key['x5c'].is_a?(Array) ? key['x5c'].size : 0,
+    'extra_members' => key.keys - STANDARD_MEMBERS,
+    'findings' => check_key(key)
+  }
+end
+
 results = ISSUERS.map do |name, issuer|
   jwks_uri = fetch_json("#{issuer}/.well-known/openid-configuration").fetch('jwks_uri')
-  keys = fetch_json(jwks_uri).fetch('keys')
+  keys = fetch_json(jwks_uri).fetch('keys').map { |key| describe(key) }
   {
     'provider' => name,
     'issuer' => issuer,
     'jwks_uri' => jwks_uri,
     'keys' => keys.size,
-    'key_types' => keys.map { |key| key['kty'] }.tally,
-    'findings' => keys.flat_map { |key| check_key(key).map { |finding| "#{key['kid'] || key['kty']}: #{finding}" } }
+    'key_details' => keys,
+    'findings' => keys.flat_map { |key| key['findings'].map { |finding| "#{key['kid'] || key['type']}: #{finding}" } }
   }
 rescue StandardError => e
   { 'provider' => name, 'issuer' => issuer, 'error' => "#{e.class}: #{e.message}"[0, 200] }

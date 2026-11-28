@@ -19,7 +19,7 @@ Checks how JWT libraries in different languages handle each other's tokens, and 
    - a PS256 token with an empty salt, and one with the longest possible salt.
 
    Every hand-built token carries a valid signature over its parts exactly as written.
-5. **JWKS from identity providers.** The public keys of well-known providers are checked for padding or the standard alphabet in values that should be base64url.
+5. **JWKS from identity providers.** For the public keys of well-known providers, the report lists the key types and sizes, the `alg` and `use` values, certificates and thumbprints, and members outside the RFCs. Values that should be base64url are checked for padding and the standard alphabet.
 
 ## Libraries
 
