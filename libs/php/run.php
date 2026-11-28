@@ -181,7 +181,7 @@ $libraries = [
     ],
     [
         'name' => 'web-token/jwt-library',
-        'algorithms' => ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512', 'EdDSA', 'Ed25519'],
+        'algorithms' => ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512', 'EdDSA'],
         'sign' => 'web_token_sign',
         'verify' => 'web_token_verify',
     ],

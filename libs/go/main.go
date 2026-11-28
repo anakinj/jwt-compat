@@ -75,7 +75,7 @@ var libraries = []library{
 	{
 		name:       "go-jose",
 		module:     "github.com/go-jose/go-jose/v4",
-		algorithms: all,
+		algorithms: []string{"HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"},
 		sign: func(alg string, payload map[string]any) (string, error) {
 			signer, err := gojose.NewSigner(gojose.SigningKey{Algorithm: gojose.SignatureAlgorithm(alg), Key: signingKeys[alg]}, (&gojose.SignerOptions{}).WithType("JWT"))
 			if err != nil {
