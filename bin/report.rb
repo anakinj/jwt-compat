@@ -1,11 +1,17 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative '../lib/interop/libraries'
 
 results = JSON.parse(File.read(ARGV.fetch(0, 'work/results.json')))
 
 def cell(text)
   text.to_s.gsub('|', '\|').gsub(/\s+/, ' ')
+end
+
+def library(id)
+  url = Interop::LIBRARY_URLS[id]
+  url ? "[#{id}](#{url})" : id
 end
 
 def tally(counts)
@@ -50,7 +56,7 @@ results.fetch('produced').each do |id, by_algorithm|
     else '–'
     end
   end
-  out << "| #{id} | #{versions[id]} | #{cells.join(' | ')} |"
+  out << "| #{library(id)} | #{versions[id]} | #{cells.join(' | ')} |"
 end
 stats = results.fetch('token_stats')
 out << ''
@@ -67,7 +73,7 @@ results.fetch('verified').each do |id, outcomes|
   cells = algorithms.map do |alg|
     { 'accepted' => '✅', 'rejected' => '❌' }.fetch(outcomes.dig("case #{alg} canonical", 'status'), '–')
   end
-  out << "| #{id} | #{cells.join(' | ')} |"
+  out << "| #{library(id)} | #{cells.join(' | ')} |"
 end
 out << ''
 
@@ -94,7 +100,7 @@ out << ''
       end
       outcome(outcomes, cases)
     end
-    out << "| #{id} | #{cells.join(' | ')} |"
+    out << "| #{library(id)} | #{cells.join(' | ')} |"
   end
   out << ''
   next if rejections.empty?
@@ -121,7 +127,7 @@ failures = []
 results.fetch('cross').each do |id, summary|
   summary['failures'].each { |failure| failures << [id, failure] }
   failed_for = summary['failures'].map { |failure| "#{failure['producer']} #{failure['alg']}" }.uniq
-  out << "| #{id} | #{summary['verified']} of #{summary['total']} | #{failed_for.empty? ? '–' : cell(failed_for.join(', '))} |"
+  out << "| #{library(id)} | #{summary['verified']} of #{summary['total']} | #{failed_for.empty? ? '–' : cell(failed_for.join(', '))} |"
 end
 out << ''
 unless failures.empty?

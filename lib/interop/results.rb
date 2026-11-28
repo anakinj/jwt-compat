@@ -2,6 +2,7 @@
 
 require 'json'
 require 'time'
+require_relative 'libraries'
 
 module Interop
   # Builds a structured summary of one run from the work directory
@@ -102,8 +103,9 @@ module Interop
       def libraries(produced, verified)
         (produced + verified).flat_map do |result|
           result.fetch('libraries').map do |library|
-            { 'id' => library_id(result, library), 'language' => result.fetch('language'),
-              'name' => library.fetch('name'), 'version' => library.fetch('version').to_s }
+            id = library_id(result, library)
+            { 'id' => id, 'language' => result.fetch('language'), 'name' => library.fetch('name'),
+              'version' => library.fetch('version').to_s, 'url' => LIBRARY_URLS[id] }
           end
         end.uniq { |library| library['id'] }.sort_by { |library| library['id'] }
       end

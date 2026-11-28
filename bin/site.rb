@@ -5,6 +5,7 @@ require 'json'
 require 'fileutils'
 require 'time'
 require_relative '../lib/interop/changes'
+require_relative '../lib/interop/libraries'
 
 history = ARGV.fetch(0, 'history')
 output = ARGV.fetch(1, '_site')
@@ -82,7 +83,9 @@ def td(text, css = nil, title: nil, html: false)
 end
 
 def library_cell(id, version)
-  "<th scope=\"row\">#{h(id)}<span class=\"version\">#{h(version)}</span></th>"
+  url = Interop::LIBRARY_URLS[id]
+  name = url ? "<a href=\"#{h(url)}\">#{h(id)}</a>" : h(id)
+  "<th scope=\"row\">#{name}<span class=\"version\">#{h(version)}</span></th>"
 end
 
 def variant_cell(outcomes, cases, expected)
