@@ -3,11 +3,48 @@
 require 'json'
 require 'time'
 require_relative 'libraries'
+require_relative 'releases'
 
 module Interop
   # Builds a structured summary of one run from the work directory
   module Results
     SCHEMA = 1
+
+    RFC = {
+      'base64url' => ['RFC 7515, section 2', 'https://www.rfc-editor.org/rfc/rfc7515#section-2'],
+      'compact' => ['RFC 7515, section 7.1', 'https://www.rfc-editor.org/rfc/rfc7515#section-7.1'],
+      'crit' => ['RFC 7515, section 4.1.11', 'https://www.rfc-editor.org/rfc/rfc7515#section-4.1.11'],
+      'alg' => ['RFC 7515, section 4.1.1', 'https://www.rfc-editor.org/rfc/rfc7515#section-4.1.1'],
+      'ecdsa' => ['RFC 7518, section 3.4', 'https://www.rfc-editor.org/rfc/rfc7518#section-3.4'],
+      'pss' => ['RFC 7518, section 3.5', 'https://www.rfc-editor.org/rfc/rfc7518#section-3.5'],
+      'rsa_size' => ['RFC 7518, section 3.3', 'https://www.rfc-editor.org/rfc/rfc7518#section-3.3'],
+      'jwk_set' => ['RFC 7517, section 5', 'https://www.rfc-editor.org/rfc/rfc7517#section-5'],
+      'jwk_alg' => ['RFC 7517, section 4.4', 'https://www.rfc-editor.org/rfc/rfc7517#section-4.4'],
+      'claims' => ['RFC 7519, section 7.2', 'https://www.rfc-editor.org/rfc/rfc7519#section-7.2']
+    }.freeze
+
+    WHY = {
+      'canonical' => ['compact', 'Every library has to accept a token written the way the RFC says.'],
+      'padded_signature' => ['base64url', 'Base64url in JWS has no trailing `=`. Accepting padding means one token can be written in more ' \
+                                          'than one way, so code that blocks or caches tokens by their string can be bypassed.'],
+      'standard_alphabet_signature' => ['base64url', 'Base64url uses `-` and `_`. Accepting `+` and `/` also lets one token be written in ' \
+                                                     'more than one way.'],
+      'padded_everywhere' => ['base64url', 'The RFC forbids the padding, but AWS Application Load Balancer issues these tokens, so ' \
+                                           'libraries that follow the RFC cannot verify them.'],
+      'standard_base64_everywhere' => ['base64url', 'A token in standard Base64 is not a JWS. Accepting it shows how lenient the decoder is.'],
+      'unknown_crit' => ['crit', 'The RFC says the JWS is invalid if the recipient does not understand an extension listed in `crit`. ' \
+                                 'Ignoring it can mean reading the token differently from what the issuer intended.'],
+      'alg_case' => ['alg', 'The `alg` value is case-sensitive. A library that matches it in any case can disagree with another ' \
+                            'component about which algorithm a token uses.'],
+      'high_s' => ['ecdsa', 'The RFC does not forbid the second form, so libraries accept it. Code that tells tokens apart by their ' \
+                            'signature should not assume there is only one.'],
+      'der_signature' => ['ecdsa', 'The RFC requires `r` and `s` as two fixed-length numbers. DER is how most crypto APIs return ' \
+                                   'ECDSA signatures, so a library that passes them through unchanged writes tokens nobody else accepts.'],
+      'pss_salt_zero' => ['pss', 'The salt has to be as long as the hash. Libraries that accept other lengths accept signatures that ' \
+                                 'stricter libraries reject.'],
+      'pss_salt_max' => ['pss', 'The salt has to be as long as the hash. Libraries that accept other lengths accept signatures that ' \
+                                'stricter libraries reject.']
+    }.freeze
 
     VARIANTS = {
       'canonical' => {
@@ -59,27 +96,43 @@ module Interop
     }.freeze
 
     class << self
-      def build(work, run: {}, generated_at: Time.now.utc)
+      def build(work, run: {}, generated_at: Time.now.utc, release_dates: true)
         input = read(File.join(work, 'input.json')) || raise("#{work}/input.json is missing")
         verify = read(File.join(work, 'verify.json')) || { 'tokens' => [] }
         produced = read_all(File.join(work, 'produced', '*.json'))
         verified = read_all(File.join(work, 'verified', '*.json'))
+        loaded = read_all(File.join(work, 'loaded', '*.json'))
         jwks = read(File.join(work, 'jwks.json'))
+        github = read(File.join(work, 'github-token.json'))
+        libraries = libraries(produced, verified)
+        dates = release_dates ? Releases.dates(libraries) : {}
+        libraries.each { |library| library['released'] = dates[library['id']] if dates[library['id']] }
 
         {
           'schema' => SCHEMA,
           'generated_at' => generated_at.iso8601,
           'run' => run.merge('slug' => slug(generated_at, run['id'])),
           'algorithms' => input.fetch('algorithms'),
-          'variants' => VARIANTS.select { |variant, _| input.fetch('cases').any? { |item| item['variant'] == variant } },
+          'variants' => VARIANTS.select { |variant, _| input.fetch('cases').any? { |item| item['variant'] == variant } }
+                                .to_h { |variant, definition| [variant, definition.merge(why(variant))] },
           'cases' => input.fetch('cases').map { |item| item.slice('id', 'alg', 'variant') },
-          'libraries' => libraries(produced, verified),
+          'libraries' => libraries,
           'produced' => produced_summary(produced),
           'token_stats' => token_stats(produced),
           'verified' => verified_summary(input.fetch('cases'), verified),
           'cross' => cross_summary(verify.fetch('tokens'), verified),
-          'jwks' => jwks_summary(jwks)
+          'jwks' => jwks_summary(jwks),
+          'keys' => keys_summary(jwks, loaded),
+          'github_token' => github_summary(github, loaded)
         }
+      end
+
+      def why(variant)
+        rfc, text = WHY[variant]
+        return {} unless rfc
+
+        label, url = RFC.fetch(rfc)
+        { 'why' => text, 'reference' => { 'label' => label, 'url' => url } }
       end
 
       def slug(time, id)
@@ -183,6 +236,67 @@ module Interop
             [library_id(result, library), { 'verified' => supported.size - failed.size, 'total' => supported.size, 'failures' => failures }]
           end
         end.to_h
+      end
+
+      ENCRYPTION_ALGORITHMS = /\A(RSA-OAEP|RSA1_5|ECDH-ES|A\d+(KW|GCMKW)|dir)/
+
+      def key_role(key)
+        return 'encryption' if key['use'] == 'enc' || key['alg'].to_s.match?(ENCRYPTION_ALGORITHMS) || key['type'].to_s.match?(/X(25519|448)/)
+
+        'signing'
+      end
+
+      def loaded_status(result)
+        return 'missing' if result.nil?
+        return 'unsupported' if result['unsupported']
+
+        result['ok'] ? 'loaded' : 'failed'
+      end
+
+      def keys_summary(jwks, loaded)
+        return nil if loaded.empty?
+
+        providers = (jwks || { 'providers' => [] }).fetch('providers').reject { |provider| provider['error'] }
+        libraries = loaded.flat_map do |result|
+          result.fetch('libraries').map do |library|
+            id = library_id(result, library)
+            next [id, { 'status' => 'unsupported' }] if library['jwks_unsupported'] || library['jwks'].nil?
+
+            sets = providers.to_h do |provider|
+              set = library['jwks'][provider['provider']]
+              keys = Array(set&.fetch('keys', nil))
+              failed = keys.each_with_index.reject { |key, _| key['ok'] }.map do |key, index|
+                { 'index' => index, 'error' => key['error'].to_s[0, 200] }
+              end
+              summary = { 'status' => loaded_status(set), 'loaded' => keys.size - failed.size, 'keys' => keys.size, 'failed' => failed }
+              summary['error'] = set['error'].to_s[0, 200] if summary['status'] == 'failed'
+              [provider['provider'], summary]
+            end
+            [id, { 'status' => 'supported', 'sets' => sets }]
+          end
+        end.to_h
+        {
+          'providers' => providers.to_h do |provider|
+            keys = provider.fetch('key_details', []).map { |key| key.slice('kid', 'type', 'alg', 'use').merge('role' => key_role(key)) }
+            [provider['provider'], keys]
+          end,
+          'libraries' => libraries
+        }
+      end
+
+      def github_summary(github, loaded)
+        return nil if github.nil? && loaded.empty?
+
+        token = github.nil? || github['error'] ? { 'error' => github&.fetch('error', nil) || 'No token' } : github.slice('issuer', 'audience', 'alg', 'kid', 'lifetime')
+        libraries = loaded.flat_map do |result|
+          result.fetch('libraries').map do |library|
+            outcome = library['github']
+            entry = { 'status' => outcome.nil? ? 'missing' : state(outcome) }
+            entry['error'] = outcome['error'].to_s[0, 200] if entry['status'] == 'rejected'
+            [library_id(result, library), entry]
+          end
+        end.to_h
+        { 'token' => token, 'libraries' => libraries }
       end
 
       def jwks_summary(jwks)

@@ -20,6 +20,10 @@ Checks how JWT libraries in different languages handle each other's tokens, and 
 
    Every hand-built token carries a valid signature over its parts exactly as written.
 5. **JWKS from identity providers.** For the public keys of well-known providers, the report lists the key types and sizes, the `alg` and `use` values, certificates and thumbprints, and members outside the RFCs. Values that should be base64url are checked for padding and the standard alphabet.
+6. **Loading those keys.** Every library that reads JWKs loads each provider's key set, and each key in it on its own. RFC 7517 says a library should skip keys it doesn't understand, so one unusual key shouldn't stop the whole set from loading.
+7. **A real token.** A separate job gets a GitHub Actions OIDC token, and every library verifies it against the JWKS GitHub publishes. Only that job has `id-token: write`, so the freshly installed libraries never run with permission to request tokens.
+
+The report explains why each check matters, with a link to the RFC section behind it, and shows when each installed library version was released.
 
 ## Libraries
 

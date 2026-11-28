@@ -14,10 +14,19 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
+import com.nimbusds.jose.jwk.JWK;
+import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.OctetKeyPair;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jose.proc.JWSVerificationKeySelector;
+import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
+import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.ProtectedHeader;
+import io.jsonwebtoken.security.Jwks;
 import io.jsonwebtoken.security.SecureDigestAlgorithm;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -37,6 +46,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -49,7 +59,15 @@ public class Interop {
     void verify(String alg, String token) throws Exception;
   }
 
-  record Library(String name, List<String> algorithms, Signer signer, Verifier verifier) {}
+  interface Loader {
+    void load(String json) throws Exception;
+  }
+
+  interface GithubVerifier {
+    void verify(Map<String, Object> github) throws Exception;
+  }
+
+  record Library(String name, List<String> algorithms, Signer signer, Verifier verifier, Loader setLoader, Loader keyLoader, GithubVerifier github) {}
 
   static final List<String> ALL = List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA", "Ed25519");
   static final ObjectMapper MAPPER = new ObjectMapper();
@@ -135,6 +153,51 @@ public class Interop {
     };
   }
 
+  static String json(Object value) throws Exception {
+    return MAPPER.writeValueAsString(value);
+  }
+
+  static PublicKey githubKey(Map<String, Object> github) throws Exception {
+    return KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der((String) github.get("public_pem"))));
+  }
+
+  static void jjwtGithub(Map<String, Object> github) throws Exception {
+    var set = Jwks.setParser().build().parse(json(github.get("jwks")));
+    Jwts.parser()
+        .keyLocator(header -> set.getKeys().stream()
+            .filter(key -> key.getId() != null && key.getId().equals(((ProtectedHeader) header).getKeyId()))
+            .findFirst().orElseThrow().toKey())
+        .requireIssuer((String) github.get("issuer"))
+        .requireAudience((String) github.get("audience"))
+        .build()
+        .parseSignedClaims((String) github.get("token"));
+  }
+
+  static void nimbusGithub(Map<String, Object> github) throws Exception {
+    var processor = new DefaultJWTProcessor<SecurityContext>();
+    processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, new ImmutableJWKSet<>(JWKSet.parse(json(github.get("jwks"))))));
+    processor.setJWTClaimsSetVerifier(new DefaultJWTClaimsVerifier<>(
+        (String) github.get("audience"), new JWTClaimsSet.Builder().issuer((String) github.get("issuer")).build(), Set.of("exp")));
+    processor.process((String) github.get("token"), null);
+  }
+
+  static void auth0Github(Map<String, Object> github) throws Exception {
+    JWT.require(Algorithm.RSA256((RSAPublicKey) githubKey(github), null))
+        .withIssuer((String) github.get("issuer"))
+        .withAudience((String) github.get("audience"))
+        .build()
+        .verify((String) github.get("token"));
+  }
+
+  static Map<String, Object> attempt(Loader action, String json) {
+    try {
+      action.load(json);
+      return new LinkedHashMap<>(Map.of("ok", true));
+    } catch (Throwable error) {
+      return new LinkedHashMap<>(Map.of("ok", false, "error", message(error)));
+    }
+  }
+
   static String message(Throwable error) {
     var text = error.getClass().getSimpleName() + ": " + error.getMessage();
     return text.length() > 200 ? text.substring(0, 200) : text;
@@ -166,13 +229,15 @@ public class Interop {
     loadKeys(input);
 
     var libraries = List.of(
-        new Library("jjwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Interop::jjwtSign, Interop::jjwtVerify),
-        new Library("nimbus-jose-jwt", ALL, Interop::nimbusSign, Interop::nimbusVerify),
+        new Library("jjwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Interop::jjwtSign, Interop::jjwtVerify,
+            json -> Jwks.setParser().build().parse(json), json -> Jwks.parser().build().parse(json), Interop::jjwtGithub),
+        new Library("nimbus-jose-jwt", ALL, Interop::nimbusSign, Interop::nimbusVerify, JWKSet::parse, JWK::parse, Interop::nimbusGithub),
         new Library(
             "java-jwt",
             List.of("HS256", "RS256", "ES256", "ES384", "ES512"),
             (alg, payload) -> JWT.create().withHeader(Map.of("typ", "JWT")).withPayload(payload).sign(auth0Algorithm(alg)),
-            (alg, token) -> JWT.require(auth0Algorithm(alg)).build().verify(token)));
+            (alg, token) -> JWT.require(auth0Algorithm(alg)).build().verify(token),
+            null, null, Interop::auth0Github));
 
     var algorithms = (List<String>) input.get("algorithms");
     var payloads = (List<Map<String, Object>>) input.get("payloads");
@@ -220,13 +285,37 @@ public class Interop {
           }
         }
         entry.put("results", results);
+      } else if (mode.equals("keys")) {
+        Map<String, Object> github = MAPPER.readValue(new File(work, "github-token.json"), Map.class);
+        Map<String, Object> keysets = MAPPER.readValue(new File(work, "keysets.json"), Map.class);
+        if (github.get("error") != null) {
+          entry.put("github", Map.of("ok", false, "error", github.get("error")));
+        } else {
+          entry.put("github", attempt(ignored -> library.github().verify(github), ""));
+        }
+        if (library.setLoader() == null) {
+          entry.put("jwks_unsupported", true);
+        } else {
+          var sets = new LinkedHashMap<String, Object>();
+          for (var provider : (List<Map<String, Object>>) keysets.get("providers")) {
+            var jwks = (Map<String, Object>) provider.get("jwks");
+            var keys = new ArrayList<Object>();
+            for (var key : (List<Object>) jwks.get("keys")) {
+              keys.add(attempt(library.keyLoader(), json(key)));
+            }
+            var loaded = attempt(library.setLoader(), json(jwks));
+            loaded.put("keys", keys);
+            sets.put((String) provider.get("provider"), loaded);
+          }
+          entry.put("jwks", sets);
+        }
       } else {
         throw new IllegalArgumentException("Unknown mode " + mode);
       }
       entries.add(entry);
     }
 
-    var directory = new File(work, mode.equals("produce") ? "produced" : "verified");
+    var directory = new File(work, Map.of("produce", "produced", "verify", "verified", "keys", "loaded").get(mode));
     directory.mkdirs();
     MAPPER.writerWithDefaultPrettyPrinter().writeValue(new File(directory, "java.json"), Map.of("language", "java", "libraries", entries));
   }

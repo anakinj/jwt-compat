@@ -5,6 +5,8 @@ from importlib.metadata import version
 
 import jwt as pyjwt
 from jose import jwt as python_jose_jwt
+from jose import jwk as python_jose_jwk
+from joserfc import jwk as joserfc_jwk
 from joserfc import jwt as joserfc_jwt
 from joserfc.jwk import ECKey, OctKey, OKPKey, RSAKey
 from jwcrypto import jwk as jwcrypto_jwk
@@ -56,32 +58,77 @@ def joserfc_key(alg, use):
     return cls.import_key(pem_key(alg, use))
 
 
+def pyjwt_github(github):
+    key = next(key for key in pyjwt.PyJWKSet.from_dict(github["jwks"]).keys if key.key_id == github["kid"])
+    pyjwt.decode(github["token"], key.key, algorithms=["RS256"], audience=github["audience"], issuer=github["issuer"])
+
+
+def jwcrypto_github(github):
+    jwcrypto_jwt.JWT(
+        jwt=github["token"],
+        key=jwcrypto_jwk.JWKSet.from_json(json.dumps(github["jwks"])),
+        algs=["RS256"],
+        check_claims={"iss": github["issuer"], "aud": github["audience"], "exp": None},
+    )
+
+
+def joserfc_github(github):
+    token = joserfc_jwt.decode(github["token"], joserfc_jwk.KeySet.import_key_set(github["jwks"]), algorithms=["RS256"])
+    registry = joserfc_jwt.JWTClaimsRegistry(
+        iss={"essential": True, "value": github["issuer"]},
+        aud={"essential": True, "value": github["audience"]},
+        exp={"essential": True},
+    )
+    registry.validate(token.claims)
+
+
 LIBRARIES = [
     {
         "name": "PyJWT",
         "algorithms": [alg for alg in ALL if alg != "Ed25519"],
         "sign": lambda alg, payload: pyjwt.encode(payload, pem_key(alg, "sign"), algorithm=alg),
         "verify": lambda alg, token: pyjwt.decode(token, pem_key(alg, "verify"), algorithms=[alg]),
+        "load_set": pyjwt.PyJWKSet.from_dict,
+        "load_key": lambda jwk, alg: pyjwt.PyJWK(jwk),
+        "github": pyjwt_github,
     },
     {
         "name": "jwcrypto",
         "algorithms": ALL + ML_DSA,
         "sign": jwcrypto_sign,
         "verify": jwcrypto_verify,
+        "load_set": lambda jwks: jwcrypto_jwk.JWKSet.from_json(json.dumps(jwks)),
+        "load_key": lambda jwk, alg: jwcrypto_jwk.JWK(**jwk),
+        "github": jwcrypto_github,
     },
     {
         "name": "joserfc",
         "algorithms": ALL,
         "sign": lambda alg, payload: joserfc_jwt.encode({"alg": alg, "typ": "JWT"}, payload, joserfc_key(alg, "sign"), algorithms=[alg]),
         "verify": lambda alg, token: joserfc_jwt.decode(token, joserfc_key(alg, "verify"), algorithms=[alg]),
+        "load_set": joserfc_jwk.KeySet.import_key_set,
+        "load_key": lambda jwk, alg: joserfc_jwk.import_key(jwk),
+        "github": joserfc_github,
     },
     {
         "name": "python-jose",
         "algorithms": ["HS256", "RS256", "ES256", "ES384", "ES512"],
         "sign": lambda alg, payload: python_jose_jwt.encode(payload, pem_key(alg, "sign"), algorithm=alg),
         "verify": lambda alg, token: python_jose_jwt.decode(token, pem_key(alg, "verify"), algorithms=[alg]),
+        "load_key": lambda jwk, alg: python_jose_jwk.construct(jwk, alg),
+        "github": lambda github: python_jose_jwt.decode(
+            github["token"], github["jwks"], algorithms=["RS256"], audience=github["audience"], issuer=github["issuer"]
+        ),
     },
 ]
+
+
+def attempt(action):
+    try:
+        action()
+        return {"ok": True}
+    except Exception as error:
+        return {"ok": False, "error": message(error)}
 
 
 def message(error):
@@ -116,11 +163,34 @@ for library in LIBRARIES:
                 entry["results"][item["id"]] = {"ok": True}
             except Exception as error:
                 entry["results"][item["id"]] = {"ok": False, "error": message(error)}
+    elif mode == "keys":
+        with open(os.path.join(work, "github-token.json")) as f:
+            github = json.load(f)
+        with open(os.path.join(work, "keysets.json")) as f:
+            providers = json.load(f)["providers"]
+        if github.get("error"):
+            entry["github"] = {"ok": False, "error": github["error"]}
+        else:
+            entry["github"] = attempt(lambda: library["github"](github))
+        if "load_key" in library:
+            entry["jwks"] = {}
+            for provider in providers:
+                keys = [
+                    attempt(lambda jwk=jwk, alg=alg: library["load_key"](jwk, alg))
+                    for jwk, alg in zip(provider["jwks"]["keys"], provider["algorithms"])
+                ]
+                if "load_set" in library:
+                    loaded = attempt(lambda: library["load_set"](provider["jwks"]))
+                else:
+                    loaded = {"ok": False, "unsupported": True}
+                entry["jwks"][provider["provider"]] = {**loaded, "keys": keys}
+        else:
+            entry["jwks_unsupported"] = True
     else:
         sys.exit(f"Unknown mode {mode}")
     results.append(entry)
 
-directory = os.path.join(work, "produced" if mode == "produce" else "verified")
+directory = os.path.join(work, {"produce": "produced", "verify": "verified", "keys": "loaded"}[mode])
 os.makedirs(directory, exist_ok=True)
 with open(os.path.join(directory, "python.json"), "w") as f:
     json.dump({"language": "python", "libraries": results}, f, indent=2)

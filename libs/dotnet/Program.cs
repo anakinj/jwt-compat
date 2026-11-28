@@ -89,13 +89,62 @@ string Version(Type type)
     return version.Split('+')[0];
 }
 
+async Task<JsonObject> Attempt(Func<Task> action)
+{
+    try
+    {
+        await action();
+        return new JsonObject { ["ok"] = true };
+    }
+    catch (Exception error)
+    {
+        return new JsonObject { ["ok"] = false, ["error"] = Message(error) };
+    }
+}
+
 string Message(Exception error)
 {
     var text = $"{error.GetType().Name}: {error.Message}";
     return text.Length > 200 ? text[..200] : text;
 }
 
-var libraries = new List<(string Name, string Version, string[] Algorithms, Func<string, JsonNode, string> Sign, Func<string, string, Task> Verify)>
+IList<SecurityKey> SigningKeys(string jwks)
+{
+    var keys = new JsonWebKeySet(jwks).GetSigningKeys();
+    if (keys.Count == 0) throw new Exception("IdentityModel found no signing keys in the set");
+    return keys;
+}
+
+void IdentityJwk(string jwk)
+{
+    if (new JsonWebKeySet($"{{\"keys\":[{jwk}]}}").GetSigningKeys().Count != 1)
+        throw new Exception("IdentityModel cannot use the key for signatures");
+}
+
+TokenValidationParameters GithubValidation(JsonNode github) => new()
+{
+    IssuerSigningKeys = SigningKeys(github["jwks"].ToJsonString()),
+    ValidAlgorithms = new[] { "RS256" },
+    ValidIssuer = (string)github["issuer"],
+    ValidAudience = (string)github["audience"],
+};
+
+void JoseKeyFromJwk(string json)
+{
+    var jwk = Jose.Jwk.FromJson(json, Jose.JWT.DefaultSettings.JsonMapper);
+    if (jwk.Kty == "RSA") jwk.RsaKey();
+    else if (jwk.Kty == "EC") jwk.ECDsaKey();
+    else throw new Exception($"jose-jwt has no public key type for kty {jwk.Kty}");
+}
+
+void JoseGithub(JsonNode github)
+{
+    var set = Jose.JwkSet.FromJson(github["jwks"].ToJsonString(), Jose.JWT.DefaultSettings.JsonMapper);
+    var jwk = set.Keys.First(key => key.KeyId == (string)github["kid"]);
+    Jose.JWT.Decode((string)github["token"], jwk.RsaKey(), Jose.JwsAlgorithm.RS256);
+}
+
+var libraries = new List<(string Name, string Version, string[] Algorithms, Func<string, JsonNode, string> Sign, Func<string, string, Task> Verify, Action<string> LoadSet, Action<string> LoadKey, Func<JsonNode, Task> Github)>
 {
     (
         "Microsoft.IdentityModel.JsonWebTokens",
@@ -105,6 +154,13 @@ var libraries = new List<(string Name, string Version, string[] Algorithms, Func
         async (alg, token) =>
         {
             var result = await new JsonWebTokenHandler().ValidateTokenAsync(token, Validation(alg));
+            if (!result.IsValid) throw result.Exception ?? new Exception("Token is not valid");
+        },
+        jwks => SigningKeys(jwks),
+        IdentityJwk,
+        async github =>
+        {
+            var result = await new JsonWebTokenHandler().ValidateTokenAsync((string)github["token"], GithubValidation(github));
             if (!result.IsValid) throw result.Exception ?? new Exception("Token is not valid");
         }
     ),
@@ -117,6 +173,13 @@ var libraries = new List<(string Name, string Version, string[] Algorithms, Func
         {
             new JwtSecurityTokenHandler().ValidateToken(token, Validation(alg), out _);
             return Task.CompletedTask;
+        },
+        jwks => SigningKeys(jwks),
+        IdentityJwk,
+        github =>
+        {
+            new JwtSecurityTokenHandler().ValidateToken((string)github["token"], GithubValidation(github), out _);
+            return Task.CompletedTask;
         }
     ),
     (
@@ -127,6 +190,13 @@ var libraries = new List<(string Name, string Version, string[] Algorithms, Func
         (alg, token) =>
         {
             Jose.JWT.Decode(token, JoseKey(alg, false), JoseAlgorithm(alg));
+            return Task.CompletedTask;
+        },
+        jwks => Jose.JwkSet.FromJson(jwks, Jose.JWT.DefaultSettings.JsonMapper),
+        JoseKeyFromJwk,
+        github =>
+        {
+            JoseGithub(github);
             return Task.CompletedTask;
         }
     ),
@@ -189,6 +259,29 @@ foreach (var library in libraries)
         }
         entry["results"] = results;
     }
+    else if (mode == "keys")
+    {
+        var github = JsonNode.Parse(File.ReadAllText(Path.Combine(work, "github-token.json")));
+        var keysets = JsonNode.Parse(File.ReadAllText(Path.Combine(work, "keysets.json")));
+        entry["github"] = github["error"] != null
+            ? new JsonObject { ["ok"] = false, ["error"] = (string)github["error"] }
+            : await Attempt(() => library.Github(github));
+        var sets = new JsonObject();
+        foreach (var provider in keysets["providers"].AsArray())
+        {
+            var jwks = provider["jwks"];
+            var keys = new JsonArray();
+            foreach (var key in jwks["keys"].AsArray())
+            {
+                var json = key.ToJsonString();
+                keys.Add(await Attempt(() => { library.LoadKey(json); return Task.CompletedTask; }));
+            }
+            var loaded = await Attempt(() => { library.LoadSet(jwks.ToJsonString()); return Task.CompletedTask; });
+            loaded["keys"] = keys;
+            sets[(string)provider["provider"]] = loaded;
+        }
+        entry["jwks"] = sets;
+    }
     else
     {
         throw new ArgumentException($"Unknown mode {mode}");
@@ -196,7 +289,7 @@ foreach (var library in libraries)
     entries.Add(entry);
 }
 
-var directory = Path.Combine(work, mode == "produce" ? "produced" : "verified");
+var directory = Path.Combine(work, mode switch { "produce" => "produced", "verify" => "verified", _ => "loaded" });
 Directory.CreateDirectory(directory);
 var output = new JsonObject { ["language"] = "dotnet", ["libraries"] = entries };
 File.WriteAllText(Path.Combine(directory, "dotnet.json"), output.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));

@@ -9,7 +9,8 @@ module Interop
 
         {
           'versions' => versions(previous, current),
-          'behaviour' => produced(previous, current) + verified(previous, current) + cross(previous, current),
+          'behaviour' => produced(previous, current) + verified(previous, current) + cross(previous, current) +
+                         github(previous, current) + keysets(previous, current),
           'jwks' => jwks(previous, current)
         }
       end
@@ -71,6 +72,26 @@ module Interop
           { 'library' => id, 'what' => 'tokens from other libraries',
             'from' => from.empty? ? 'all verified' : "fails #{from.join(', ')}",
             'to' => to.empty? ? 'all verified' : "fails #{to.join(', ')}" }
+        end
+      end
+
+      def github(previous, current)
+        current.dig('github_token', 'libraries').to_h.filter_map do |id, outcome|
+          before = previous.dig('github_token', 'libraries', id, 'status')
+          next if before.nil? || before == outcome['status'] || [before, outcome['status']].include?('missing')
+
+          { 'library' => id, 'what' => 'GitHub Actions token', 'from' => before, 'to' => outcome['status'] }
+        end
+      end
+
+      def keysets(previous, current)
+        current.dig('keys', 'libraries').to_h.flat_map do |id, library|
+          library.fetch('sets', {}).filter_map do |provider, set|
+            before = previous.dig('keys', 'libraries', id, 'sets', provider, 'status')
+            next unless %w[loaded failed].include?(before) && %w[loaded failed].include?(set['status']) && before != set['status']
+
+            { 'library' => id, 'what' => "JWKS from #{provider}", 'from' => before, 'to' => set['status'] }
+          end
         end
       end
 

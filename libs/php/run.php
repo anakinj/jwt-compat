@@ -5,10 +5,17 @@ declare(strict_types=1);
 require __DIR__ . '/vendor/autoload.php';
 
 use Composer\InstalledVersions;
+use Firebase\JWT\JWK as FirebaseJWK;
 use Firebase\JWT\JWT as FirebaseJWT;
 use Firebase\JWT\Key as FirebaseKey;
+use Jose\Component\Checker\AudienceChecker;
+use Jose\Component\Checker\ClaimCheckerManager;
+use Jose\Component\Checker\IssuerChecker;
 use Jose\Component\Core\AlgorithmManager;
 use Jose\Component\Core\JWK;
+use Jose\Component\Core\JWKSet;
+use Jose\Component\Core\Util\ECKey;
+use Jose\Component\Core\Util\RSAKey;
 use Jose\Component\KeyManagement\JWKFactory;
 use Jose\Component\Signature\JWSBuilder;
 use Jose\Component\Signature\JWSVerifier;
@@ -18,6 +25,9 @@ use Lcobucci\JWT\Encoding\JoseEncoder;
 use Lcobucci\JWT\Signer\Key\InMemory;
 use Lcobucci\JWT\Token\Builder as LcobucciBuilder;
 use Lcobucci\JWT\Token\Parser as LcobucciParser;
+use Lcobucci\JWT\Validation\Constraint\IssuedBy;
+use Lcobucci\JWT\Validation\Constraint\LooseValidAt;
+use Lcobucci\JWT\Validation\Constraint\PermittedFor;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Lcobucci\JWT\Validation\Validator as LcobucciValidator;
 
@@ -159,6 +169,68 @@ function web_token_verify(string $alg, string $token): void
     }
 }
 
+function firebase_load_key(array $jwk): void
+{
+    if (FirebaseJWK::parseKey($jwk) === null) {
+        throw new RuntimeException('firebase/php-jwt returned no key');
+    }
+}
+
+function firebase_github(array $github): void
+{
+    FirebaseJWT::decode($github['token'], FirebaseJWK::parseKeySet($github['jwks']));
+}
+
+function lcobucci_github(array $github): void
+{
+    $clock = new class () implements Psr\Clock\ClockInterface {
+        public function now(): DateTimeImmutable
+        {
+            return new DateTimeImmutable();
+        }
+    };
+    $parsed = (new LcobucciParser(new JoseEncoder()))->parse($github['token']);
+    (new LcobucciValidator())->assert(
+        $parsed,
+        new SignedWith(new Lcobucci\JWT\Signer\Rsa\Sha256(), InMemory::plainText($github['public_pem'])),
+        new IssuedBy($github['issuer']),
+        new PermittedFor($github['audience']),
+        new LooseValidAt($clock),
+    );
+}
+
+function web_token_load_key(array $data): void
+{
+    $jwk = new JWK($data);
+    match ($jwk->get('kty')) {
+        'RSA' => RSAKey::createFromJWK($jwk)->toPEM(),
+        'EC' => ECKey::convertToPEM($jwk),
+        default => null,
+    };
+}
+
+function web_token_github(array $github): void
+{
+    $jws = (new CompactSerializer())->unserialize($github['token']);
+    $verifier = new JWSVerifier(new AlgorithmManager([new Jose\Component\Signature\Algorithm\RS256()]));
+    if (!$verifier->verifyWithKeySet($jws, JWKSet::createFromKeyData($github['jwks']), 0)) {
+        throw new RuntimeException('Signature verification failed');
+    }
+    $claims = json_decode($jws->getPayload(), true, 512, JSON_THROW_ON_ERROR);
+    (new ClaimCheckerManager([new IssuerChecker([$github['issuer']]), new AudienceChecker($github['audience'])]))->check($claims, ['iss', 'aud']);
+}
+
+function attempt(callable $action): array
+{
+    try {
+        $action();
+
+        return ['ok' => true];
+    } catch (Throwable $error) {
+        return ['ok' => false, 'error' => message($error)];
+    }
+}
+
 function message(Throwable $error): string
 {
     return substr((new ReflectionClass($error))->getShortName() . ': ' . $error->getMessage(), 0, 200);
@@ -172,18 +244,25 @@ $libraries = [
         'verify' => function (string $alg, string $token): void {
             FirebaseJWT::decode($token, new FirebaseKey(firebase_key($alg, false), $alg));
         },
+        'load_set' => fn (array $jwks) => FirebaseJWK::parseKeySet($jwks),
+        'load_key' => 'firebase_load_key',
+        'github' => 'firebase_github',
     ],
     [
         'name' => 'lcobucci/jwt',
         'algorithms' => ['HS256', 'RS256', 'ES256', 'ES384', 'ES512', 'EdDSA'],
         'sign' => 'lcobucci_sign',
         'verify' => 'lcobucci_verify',
+        'github' => 'lcobucci_github',
     ],
     [
         'name' => 'web-token/jwt-library',
         'algorithms' => ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512', 'EdDSA'],
         'sign' => 'web_token_sign',
         'verify' => 'web_token_verify',
+        'load_set' => fn (array $jwks) => JWKSet::createFromKeyData($jwks),
+        'load_key' => 'web_token_load_key',
+        'github' => 'web_token_github',
     ],
 ];
 
@@ -216,13 +295,28 @@ foreach ($libraries as $library) {
                 $entry['results']->{$item['id']} = ['ok' => false, 'error' => message($error)];
             }
         }
+    } elseif ($mode === 'keys') {
+        $github = json_decode(file_get_contents($work . '/github-token.json'), true, 512, JSON_THROW_ON_ERROR);
+        $keysets = json_decode(file_get_contents($work . '/keysets.json'), true, 512, JSON_THROW_ON_ERROR);
+        $entry['github'] = isset($github['error'])
+            ? ['ok' => false, 'error' => $github['error']]
+            : attempt(fn () => $library['github']($github));
+        if (!isset($library['load_set'])) {
+            $entry['jwks_unsupported'] = true;
+        } else {
+            $entry['jwks'] = new stdClass();
+            foreach ($keysets['providers'] as $provider) {
+                $keys = array_map(fn (array $jwk): array => attempt(fn () => $library['load_key']($jwk)), $provider['jwks']['keys']);
+                $entry['jwks']->{$provider['provider']} = attempt(fn () => $library['load_set']($provider['jwks'])) + ['keys' => $keys];
+            }
+        }
     } else {
         throw new InvalidArgumentException("Unknown mode {$mode}");
     }
     $entries[] = $entry;
 }
 
-$directory = $work . '/' . ($mode === 'produce' ? 'produced' : 'verified');
+$directory = $work . '/' . ['produce' => 'produced', 'verify' => 'verified', 'keys' => 'loaded'][$mode];
 if (!is_dir($directory)) {
     mkdir($directory, 0755, true);
 }

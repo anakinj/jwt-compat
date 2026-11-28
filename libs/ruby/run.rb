@@ -38,19 +38,36 @@ LIBRARIES = [
     gem: 'jwt',
     algorithms: %w[HS256 RS256 PS256 ES256 ES384 ES512 EdDSA Ed25519],
     sign: ->(alg, payload) { JWT.encode(payload, key_for(alg, :sign), alg) },
-    verify: ->(alg, token) { JWT.decode(token, key_for(alg, :verify), true, algorithm: alg) }
+    verify: ->(alg, token) { JWT.decode(token, key_for(alg, :verify), true, algorithm: alg) },
+    load_set: ->(jwks) { JWT::JWK::Set.new(jwks) },
+    load_key: ->(jwk, _alg) { JWT::JWK.import(jwk).verify_key },
+    github: lambda { |github|
+      JWT.decode(github.fetch('token'), nil, true, algorithms: ['RS256'], jwks: github.fetch('jwks'),
+                                                   iss: github.fetch('issuer'), verify_iss: true,
+                                                   aud: github.fetch('audience'), verify_aud: true)
+    }
   },
   {
     name: 'json-jwt',
     gem: 'json-jwt',
     algorithms: %w[HS256 RS256 PS256 ES256 ES384 ES512],
     sign: ->(alg, payload) { JSON::JWT.new(payload).sign(key_for(alg, :sign), alg.to_sym).to_s },
-    verify: ->(alg, token) { JSON::JWT.decode(token, key_for(alg, :verify), [alg.to_sym]) }
+    verify: ->(alg, token) { JSON::JWT.decode(token, key_for(alg, :verify), [alg.to_sym]) },
+    load_set: ->(jwks) { JSON::JWK::Set.new(jwks) },
+    load_key: ->(jwk, _alg) { JSON::JWK.new(jwk).to_key },
+    github: ->(github) { JSON::JWT.decode(github.fetch('token'), JSON::JWK::Set.new(github.fetch('jwks')), [:RS256]) }
   }
 ].freeze
 
 def message(error)
   "#{error.class}: #{error.message}"[0, 200]
+end
+
+def attempt
+  yield
+  { ok: true }
+rescue StandardError, ScriptError => e
+  { ok: false, error: message(e) }
 end
 
 libraries = LIBRARIES.map do |library|
@@ -78,12 +95,22 @@ libraries = LIBRARIES.map do |library|
     rescue StandardError, ScriptError => e
       [item.fetch('id'), { ok: false, error: message(e) }]
     end
+  when 'keys'
+    github = JSON.parse(File.read(File.join(work, 'github-token.json')))
+    providers = JSON.parse(File.read(File.join(work, 'keysets.json'))).fetch('providers')
+    entry[:github] = github['error'] ? { ok: false, error: github['error'] } : attempt { library.fetch(:github).call(github) }
+    entry[:jwks] = providers.to_h do |provider|
+      keys = provider.fetch('jwks').fetch('keys').zip(provider.fetch('algorithms')).map do |jwk, alg|
+        attempt { library.fetch(:load_key).call(jwk, alg) }
+      end
+      [provider.fetch('provider'), attempt { library.fetch(:load_set).call(provider.fetch('jwks')) }.merge(keys: keys)]
+    end
   else
     abort "Unknown mode #{mode}"
   end
   entry
 end
 
-directory = File.join(work, mode == 'produce' ? 'produced' : 'verified')
+directory = File.join(work, { 'produce' => 'produced', 'verify' => 'verified', 'keys' => 'loaded' }.fetch(mode))
 FileUtils.mkdir_p(directory)
 File.write(File.join(directory, 'ruby.json'), JSON.pretty_generate({ language: 'ruby', libraries: libraries }))

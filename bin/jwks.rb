@@ -130,9 +130,23 @@ def describe(key)
   }
 end
 
+CURVE_ALGORITHMS = {
+  'P-256' => 'ES256', 'P-384' => 'ES384', 'P-521' => 'ES512', 'secp256k1' => 'ES256K',
+  'Ed25519' => 'EdDSA', 'Ed448' => 'EdDSA', 'X25519' => 'ECDH-ES', 'X448' => 'ECDH-ES'
+}.freeze
+
+def algorithm_hint(key)
+  return key['alg'] if key['alg'].is_a?(String)
+
+  key['kty'] == 'RSA' ? 'RS256' : CURVE_ALGORITHMS[key['crv']]
+end
+
+keysets = []
 results = ISSUERS.map do |name, issuer|
   jwks_uri = fetch_json("#{issuer}/.well-known/openid-configuration").fetch('jwks_uri')
-  keys = fetch_json(jwks_uri).fetch('keys').map { |key| describe(key) }
+  jwks = fetch_json(jwks_uri)
+  keys = jwks.fetch('keys').map { |key| describe(key) }
+  keysets << { 'provider' => name, 'jwks' => jwks, 'algorithms' => jwks.fetch('keys').map { |key| algorithm_hint(key) } }
   {
     'provider' => name,
     'issuer' => issuer,
@@ -146,4 +160,5 @@ rescue StandardError => e
 end
 
 File.write(File.join(work, 'jwks.json'), JSON.pretty_generate('providers' => results))
+File.write(File.join(work, 'keysets.json'), JSON.pretty_generate('providers' => keysets))
 puts "Checked #{results.size} providers, #{results.count { |result| result['error'] }} unreachable"

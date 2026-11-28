@@ -18,6 +18,15 @@ const pemKey = (alg, use) => {
 const version = (name) =>
   JSON.parse(fs.readFileSync(new URL(`./node_modules/${name}/package.json`, import.meta.url), 'utf8')).version;
 
+const attempt = async (action) => {
+  try {
+    await action();
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: message(error) };
+  }
+};
+
 const message = (error) => `${error?.name ?? 'Error'}: ${error?.message ?? error}`.slice(0, 200);
 
 const joseKey = async (alg, use) => {
@@ -33,6 +42,9 @@ const libraries = [
     verify: async (alg, token) => {
       jsonwebtoken.verify(token, pemKey(alg, 'verify'), { algorithms: [alg] });
     },
+    github: async (github) => {
+      jsonwebtoken.verify(github.token, github.public_pem, { algorithms: ['RS256'], issuer: github.issuer, audience: github.audience });
+    },
   },
   {
     name: 'jose',
@@ -42,6 +54,13 @@ const libraries = [
     verify: async (alg, token) => {
       await jose.jwtVerify(token, await joseKey(alg, 'verify'), { algorithms: [alg] });
     },
+    loadSet: async (jwks) => jose.createLocalJWKSet(jwks),
+    loadKey: async (jwk, alg) => jose.importJWK(jwk, alg),
+    github: async (github) => {
+      await jose.jwtVerify(github.token, jose.createLocalJWKSet(github.jwks), {
+        algorithms: ['RS256'], issuer: github.issuer, audience: github.audience,
+      });
+    },
   },
   {
     name: 'fast-jwt',
@@ -49,6 +68,9 @@ const libraries = [
     sign: async (alg, payload) => createSigner({ key: pemKey(alg, 'sign'), algorithm: alg })(payload),
     verify: async (alg, token) => {
       createVerifier({ key: pemKey(alg, 'verify'), algorithms: [alg] })(token);
+    },
+    github: async (github) => {
+      createVerifier({ key: github.public_pem, algorithms: ['RS256'], allowedIss: github.issuer, allowedAud: github.audience })(github.token);
     },
   },
 ];
@@ -84,12 +106,28 @@ for (const library of libraries) {
         entry.results[item.id] = { ok: false, error: message(error) };
       }
     }
+  } else if (mode === 'keys') {
+    const github = JSON.parse(fs.readFileSync(path.join(work, 'github-token.json'), 'utf8'));
+    const { providers } = JSON.parse(fs.readFileSync(path.join(work, 'keysets.json'), 'utf8'));
+    entry.github = await attempt(github.error ? () => { throw new Error(github.error); } : () => library.github(github));
+    if (library.loadSet) {
+      entry.jwks = {};
+      for (const provider of providers) {
+        const keys = [];
+        for (const [index, jwk] of provider.jwks.keys.entries()) {
+          keys.push(await attempt(() => library.loadKey(jwk, provider.algorithms[index])));
+        }
+        entry.jwks[provider.provider] = { ...(await attempt(() => library.loadSet(provider.jwks))), keys };
+      }
+    } else {
+      entry.jwks_unsupported = true;
+    }
   } else {
     throw new Error(`Unknown mode ${mode}`);
   }
   results.push(entry);
 }
 
-const directory = path.join(work, mode === 'produce' ? 'produced' : 'verified');
+const directory = path.join(work, { produce: 'produced', verify: 'verified', keys: 'loaded' }[mode]);
 fs.mkdirSync(directory, { recursive: true });
 fs.writeFileSync(path.join(directory, 'node.json'), JSON.stringify({ language: 'node', libraries: results }, null, 2));

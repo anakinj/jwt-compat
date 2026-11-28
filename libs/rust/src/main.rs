@@ -1,10 +1,13 @@
 use std::{env, fs, path::Path};
 
 use josekit::{
-    jws::{JwsHeader, JwsSigner, JwsVerifier, EdDSA, ES256, ES384, ES512, HS256, PS256, RS256},
-    jwt::{self, JwtPayload},
+    jws::{JwsHeader, JwsSigner, JwsVerifier, EdDSA, ES256, ES256K, ES384, ES512, HS256, PS256, PS384, PS512, RS256, RS384, RS512},
+    jwt::{self, JwtPayload, JwtPayloadValidator},
 };
-use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation};
+use jsonwebtoken::{
+    jwk::{Jwk, JwkSet},
+    Algorithm, DecodingKey, EncodingKey, Header, Validation,
+};
 use serde_json::{json, Map, Value};
 
 struct Keys {
@@ -34,6 +37,77 @@ impl Keys {
 
 type SignFn = fn(&Keys, &str, &Value) -> Result<String, String>;
 type VerifyFn = fn(&Keys, &str, &str) -> Result<(), String>;
+type LoadSetFn = fn(&Value) -> Result<(), String>;
+type LoadKeyFn = fn(&Value, &str) -> Result<(), String>;
+type GithubFn = fn(&Value) -> Result<(), String>;
+
+fn jsonwebtoken_load_set(jwks: &Value) -> Result<(), String> {
+    serde_json::from_value::<JwkSet>(jwks.clone()).map(|_| ()).map_err(text)
+}
+
+fn jsonwebtoken_load_key(jwk: &Value, _alg: &str) -> Result<(), String> {
+    let jwk: Jwk = serde_json::from_value(jwk.clone()).map_err(text)?;
+    DecodingKey::from_jwk(&jwk).map(|_| ()).map_err(text)
+}
+
+fn jsonwebtoken_github(github: &Value) -> Result<(), String> {
+    let set: JwkSet = serde_json::from_value(github["jwks"].clone()).map_err(text)?;
+    let jwk = set.find(github["kid"].as_str().unwrap_or("")).ok_or("No key with the token's kid")?;
+    let key = DecodingKey::from_jwk(jwk).map_err(text)?;
+    let mut validation = Validation::new(Algorithm::RS256);
+    validation.set_issuer(&[github["issuer"].as_str().unwrap_or("")]);
+    validation.set_audience(&[github["audience"].as_str().unwrap_or("")]);
+    jsonwebtoken::decode::<Value>(github["token"].as_str().unwrap_or(""), &key, &validation).map(|_| ()).map_err(text)
+}
+
+fn josekit_jwk(value: &Value) -> Result<josekit::jwk::Jwk, String> {
+    josekit::jwk::Jwk::from_map(value.as_object().cloned().unwrap_or_default()).map_err(text)
+}
+
+fn josekit_load_set(jwks: &Value) -> Result<(), String> {
+    josekit::jwk::JwkSet::from_map(jwks.as_object().cloned().unwrap_or_default()).map(|_| ()).map_err(text)
+}
+
+fn josekit_load_key(value: &Value, alg: &str) -> Result<(), String> {
+    let jwk = josekit_jwk(value)?;
+    let verifier: Result<Box<dyn JwsVerifier>, _> = match alg {
+        "RS256" => RS256.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "RS384" => RS384.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "RS512" => RS512.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "PS256" => PS256.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "PS384" => PS384.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "PS512" => PS512.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "ES256" => ES256.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "ES384" => ES384.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "ES512" => ES512.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "ES256K" => ES256K.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        "EdDSA" | "Ed25519" => EdDSA.verifier_from_jwk(&jwk).map(|v| Box::new(v) as Box<dyn JwsVerifier>),
+        _ => return Ok(()),
+    };
+    verifier.map(|_| ()).map_err(text)
+}
+
+fn josekit_github(github: &Value) -> Result<(), String> {
+    let kid = github["kid"].as_str().unwrap_or("");
+    let jwk = github["jwks"]["keys"]
+        .as_array()
+        .and_then(|keys| keys.iter().find(|key| key["kid"].as_str() == Some(kid)))
+        .ok_or("No key with the token's kid")?;
+    let verifier = RS256.verifier_from_jwk(&josekit_jwk(jwk)?).map_err(text)?;
+    let (payload, _) = jwt::decode_with_verifier(github["token"].as_str().unwrap_or(""), &verifier).map_err(text)?;
+    let mut validator = JwtPayloadValidator::new();
+    validator.set_base_time(std::time::SystemTime::now());
+    validator.set_issuer(github["issuer"].as_str().unwrap_or(""));
+    validator.set_audience(github["audience"].as_str().unwrap_or(""));
+    validator.validate(&payload).map_err(text)
+}
+
+fn attempt(result: Result<(), String>) -> Value {
+    match result {
+        Ok(()) => json!({ "ok": true }),
+        Err(error) => json!({ "ok": false, "error": error }),
+    }
+}
 
 fn text<E: std::fmt::Display>(error: E) -> String {
     format!("{error}").chars().take(200).collect()
@@ -125,13 +199,29 @@ fn main() {
     let input: Value = serde_json::from_str(&fs::read_to_string(work.join("input.json")).unwrap()).unwrap();
     let keys = Keys { input: input.clone() };
 
-    let libraries: [(&str, &[&str], SignFn, VerifyFn); 2] = [
-        ("jsonwebtoken", &["HS256", "RS256", "PS256", "ES256", "ES384", "EdDSA"], jsonwebtoken_sign, jsonwebtoken_verify),
-        ("josekit", &["HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"], josekit_sign, josekit_verify),
+    let libraries: [(&str, &[&str], SignFn, VerifyFn, LoadSetFn, LoadKeyFn, GithubFn); 2] = [
+        (
+            "jsonwebtoken",
+            &["HS256", "RS256", "PS256", "ES256", "ES384", "EdDSA"],
+            jsonwebtoken_sign,
+            jsonwebtoken_verify,
+            jsonwebtoken_load_set,
+            jsonwebtoken_load_key,
+            jsonwebtoken_github,
+        ),
+        (
+            "josekit",
+            &["HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"],
+            josekit_sign,
+            josekit_verify,
+            josekit_load_set,
+            josekit_load_key,
+            josekit_github,
+        ),
     ];
 
     let mut entries = Vec::new();
-    for (name, supported, sign, verify) in libraries {
+    for (name, supported, sign, verify, load_set, load_key, github_verify) in libraries {
         let mut entry = Map::new();
         entry.insert("name".into(), json!(name));
         entry.insert("version".into(), json!(locked_version(name)));
@@ -178,12 +268,42 @@ fn main() {
                 }
                 entry.insert("results".into(), Value::Object(results));
             }
+            "keys" => {
+                let github: Value = serde_json::from_str(&fs::read_to_string(work.join("github-token.json")).unwrap()).unwrap();
+                let keysets: Value = serde_json::from_str(&fs::read_to_string(work.join("keysets.json")).unwrap()).unwrap();
+                let github_result = match github["error"].as_str() {
+                    Some(error) => json!({ "ok": false, "error": error }),
+                    None => attempt(github_verify(&github)),
+                };
+                entry.insert("github".into(), github_result);
+                let mut sets = Map::new();
+                for provider in keysets["providers"].as_array().unwrap() {
+                    let jwks = &provider["jwks"];
+                    let algorithms = provider["algorithms"].as_array().cloned().unwrap_or_default();
+                    let keys: Vec<Value> = jwks["keys"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default()
+                        .iter()
+                        .enumerate()
+                        .map(|(index, key)| attempt(load_key(key, algorithms.get(index).and_then(|alg| alg.as_str()).unwrap_or(""))))
+                        .collect();
+                    let mut loaded = attempt(load_set(jwks));
+                    loaded["keys"] = json!(keys);
+                    sets.insert(provider["provider"].as_str().unwrap().into(), loaded);
+                }
+                entry.insert("jwks".into(), Value::Object(sets));
+            }
             _ => panic!("Unknown mode {mode}"),
         }
         entries.push(Value::Object(entry));
     }
 
-    let directory = work.join(if mode == "produce" { "produced" } else { "verified" });
+    let directory = work.join(match mode {
+        "produce" => "produced",
+        "verify" => "verified",
+        _ => "loaded",
+    });
     fs::create_dir_all(&directory).unwrap();
     let output = json!({ "language": "rust", "libraries": entries });
     fs::write(directory.join("rust.json"), serde_json::to_string_pretty(&output).unwrap()).unwrap();

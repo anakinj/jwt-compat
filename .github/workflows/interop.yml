@@ -96,9 +96,31 @@ jobs:
           path: work/verify.json
           retention-days: 7
 
+  github-token:
+    name: Get a GitHub Actions token
+    needs: gather
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          ruby-version: "3.4"
+      - run: ruby bin/github_token.rb work
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: github-token
+          path: work/github-token.json
+          retention-days: 1
+
   verify:
     name: Verify (${{ matrix.language }})
-    needs: gather
+    needs: [gather, jwks, github-token]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
@@ -122,13 +144,34 @@ jobs:
         with:
           name: verify
           path: work
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: github-token
+          path: work
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: jwks
+          path: work
+      - name: Fill in missing key inputs
+        run: |
+          [ -f work/github-token.json ] || echo '{"error": "No GitHub token was available for this run"}' > work/github-token.json
+          [ -f work/keysets.json ] || echo '{"providers": []}' > work/keysets.json
+      - name: Load keys and verify the GitHub token
+        continue-on-error: true
+        run: bin/run "$LANGUAGE" keys work
+        env:
+          LANGUAGE: ${{ matrix.language }}
       - run: bin/run "$LANGUAGE" verify work
         env:
           LANGUAGE: ${{ matrix.language }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verified-${{ matrix.language }}
-          path: work/verified/${{ matrix.language }}.json
+          path: |
+            work/verified/${{ matrix.language }}.json
+            work/loaded/${{ matrix.language }}.json
           retention-days: 7
 
   jwks:
@@ -147,7 +190,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jwks
-          path: work/jwks.json
+          path: |
+            work/jwks.json
+            work/keysets.json
           retention-days: 7
 
   report:
@@ -169,12 +214,14 @@ jobs:
           path: artifacts
       - name: Collect results
         run: |
-          mkdir -p work/produced work/verified
+          mkdir -p work/produced work/verified work/loaded
           cp artifacts/input/input.json work/
           if [ -d artifacts/verify ]; then cp artifacts/verify/verify.json work/; fi
           if [ -d artifacts/jwks ]; then cp artifacts/jwks/jwks.json work/; fi
+          if [ -d artifacts/github-token ]; then cp artifacts/github-token/github-token.json work/; fi
           for file in artifacts/produced-*/*.json; do [ -e "$file" ] && cp "$file" work/produced/; done
-          for file in artifacts/verified-*/*.json; do [ -e "$file" ] && cp "$file" work/verified/; done
+          for file in artifacts/verified-*/verified/*.json; do [ -e "$file" ] && cp "$file" work/verified/; done
+          for file in artifacts/verified-*/loaded/*.json; do [ -e "$file" ] && cp "$file" work/loaded/; done
       - run: ruby bin/results.rb work results.json
       - run: ruby bin/report.rb results.json > REPORT.md
       - run: cat REPORT.md >> "$GITHUB_STEP_SUMMARY"
