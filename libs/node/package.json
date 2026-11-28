@@ -5,6 +5,7 @@
   "dependencies": {
     "fast-jwt": "^6.3.7",
     "jose": "^6.2.18",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "jsrsasign": "^11.1.5"
   }
 }

@@ -144,6 +144,29 @@ void JoseGithub(JsonNode github)
     Jose.JWT.Decode((string)github["token"], jwk.RsaKey(), Jose.JwsAlgorithm.RS256);
 }
 
+JWT.Algorithms.IJwtAlgorithm DotnetJwtAlgorithm(string alg, bool signing) => alg switch
+{
+    "HS256" => new JWT.Algorithms.HMACSHA256Algorithm(),
+    "RS256" => signing ? new JWT.Algorithms.RS256Algorithm(rsaPublic, rsaPrivate) : new JWT.Algorithms.RS256Algorithm(rsaPublic),
+    "ES256" => signing ? new JWT.Algorithms.ES256Algorithm(ecPublic["p256"], ecPrivate["p256"]) : new JWT.Algorithms.ES256Algorithm(ecPublic["p256"]),
+    "ES384" => signing ? new JWT.Algorithms.ES384Algorithm(ecPublic["p384"], ecPrivate["p384"]) : new JWT.Algorithms.ES384Algorithm(ecPublic["p384"]),
+    "ES512" => signing ? new JWT.Algorithms.ES512Algorithm(ecPublic["p521"], ecPrivate["p521"]) : new JWT.Algorithms.ES512Algorithm(ecPublic["p521"]),
+    _ => throw new NotSupportedException($"Unsupported algorithm {alg}"),
+};
+
+JWT.Builder.JwtBuilder DotnetJwtBuilder(string alg, bool signing)
+{
+    var builder = JWT.Builder.JwtBuilder.Create().WithAlgorithm(DotnetJwtAlgorithm(alg, signing));
+    return alg == "HS256" ? builder.WithSecret(hmac) : builder;
+}
+
+void DotnetJwtGithub(JsonNode github)
+{
+    var key = RSA.Create();
+    key.ImportFromPem((string)github["public_pem"]);
+    JWT.Builder.JwtBuilder.Create().WithAlgorithm(new JWT.Algorithms.RS256Algorithm(key)).MustVerifySignature().Decode((string)github["token"]);
+}
+
 var libraries = new List<(string Name, string Version, string[] Algorithms, Func<string, JsonNode, string> Sign, Func<string, string, Task> Verify, Action<string> LoadSet, Action<string> LoadKey, Func<JsonNode, Task> Github)>
 {
     (
@@ -197,6 +220,24 @@ var libraries = new List<(string Name, string Version, string[] Algorithms, Func
         github =>
         {
             JoseGithub(github);
+            return Task.CompletedTask;
+        }
+    ),
+    (
+        "JWT",
+        Version(typeof(JWT.Builder.JwtBuilder)),
+        new[] { "HS256", "RS256", "ES256", "ES384", "ES512" },
+        (alg, payload) => DotnetJwtBuilder(alg, true).AddClaims(Claims(payload)).Encode(),
+        (alg, token) =>
+        {
+            DotnetJwtBuilder(alg, false).MustVerifySignature().Decode(token);
+            return Task.CompletedTask;
+        },
+        null,
+        null,
+        github =>
+        {
+            DotnetJwtGithub(github);
             return Task.CompletedTask;
         }
     ),
@@ -266,6 +307,12 @@ foreach (var library in libraries)
         entry["github"] = github["error"] != null
             ? new JsonObject { ["ok"] = false, ["error"] = (string)github["error"] }
             : await Attempt(() => library.Github(github));
+        if (library.LoadKey == null)
+        {
+            entry["jwks_unsupported"] = true;
+            entries.Add(entry);
+            continue;
+        }
         var sets = new JsonObject();
         foreach (var provider in keysets["providers"].AsArray())
         {
@@ -276,7 +323,9 @@ foreach (var library in libraries)
                 var json = key.ToJsonString();
                 keyResults.Add(await Attempt(() => { library.LoadKey(json); return Task.CompletedTask; }));
             }
-            var loaded = await Attempt(() => { library.LoadSet(jwks.ToJsonString()); return Task.CompletedTask; });
+            var loaded = library.LoadSet == null
+                ? new JsonObject { ["ok"] = false, ["unsupported"] = true }
+                : await Attempt(() => { library.LoadSet(jwks.ToJsonString()); return Task.CompletedTask; });
             loaded["keys"] = keyResults;
             sets[(string)provider["provider"]] = loaded;
         }

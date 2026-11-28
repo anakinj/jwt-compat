@@ -24,6 +24,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
+import io.fusionauth.jwks.domain.JSONWebKey;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.ProtectedHeader;
 import io.jsonwebtoken.security.Jwks;
@@ -40,6 +41,9 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -49,6 +53,13 @@ import java.util.Map;
 import java.util.Set;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import org.jose4j.jwa.AlgorithmConstraints;
+import org.jose4j.jwk.JsonWebKey;
+import org.jose4j.jwk.JsonWebKeySet;
+import org.jose4j.jws.JsonWebSignature;
+import org.jose4j.jwt.consumer.JwtConsumerBuilder;
+import org.jose4j.keys.HmacKey;
+import org.jose4j.keys.resolvers.JwksVerificationKeyResolver;
 
 public class Interop {
   interface Signer {
@@ -75,6 +86,7 @@ public class Interop {
   static byte[] hmac;
   static SecretKey hmacKey;
   static Map<String, String> keyForAlgorithm;
+  static Map<String, Map<String, Object>> KEYS;
   static final Map<String, PrivateKey> PRIVATE_KEYS = new HashMap<>();
   static final Map<String, PublicKey> PUBLIC_KEYS = new HashMap<>();
   static final Map<String, OctetKeyPair> OKP_PRIVATE = new HashMap<>();
@@ -189,6 +201,97 @@ public class Interop {
         .verify((String) github.get("token"));
   }
 
+  static String pem(String alg, boolean signing) {
+    return (String) KEYS.get(family(alg)).get(signing ? "private_pem" : "public_pem");
+  }
+
+  static Key jose4jKey(String alg, boolean signing) {
+    return family(alg).equals("hmac") ? new HmacKey(hmac) : (signing ? signingKey(alg) : verificationKey(alg));
+  }
+
+  static String jose4jSign(String alg, Map<String, Object> payload) throws Exception {
+    var jws = new JsonWebSignature();
+    jws.setPayload(json(payload));
+    jws.setAlgorithmHeaderValue(alg);
+    jws.setHeader("typ", "JWT");
+    jws.setKey(jose4jKey(alg, true));
+    return jws.getCompactSerialization();
+  }
+
+  static void jose4jVerify(String alg, String token) throws Exception {
+    new JwtConsumerBuilder()
+        .setVerificationKey(jose4jKey(alg, false))
+        .setJwsAlgorithmConstraints(AlgorithmConstraints.ConstraintType.PERMIT, alg)
+        .setSkipDefaultAudienceValidation()
+        .build()
+        .processToClaims(token);
+  }
+
+  static void jose4jGithub(Map<String, Object> github) throws Exception {
+    new JwtConsumerBuilder()
+        .setVerificationKeyResolver(new JwksVerificationKeyResolver(new JsonWebKeySet(json(github.get("jwks"))).getJsonWebKeys()))
+        .setJwsAlgorithmConstraints(AlgorithmConstraints.ConstraintType.PERMIT, "RS256")
+        .setExpectedIssuer((String) github.get("issuer"))
+        .setExpectedAudience((String) github.get("audience"))
+        .setRequireExpirationTime()
+        .build()
+        .processToClaims((String) github.get("token"));
+  }
+
+  static io.fusionauth.jwt.Signer fusionSigner(String alg) {
+    return switch (alg) {
+      case "HS256" -> io.fusionauth.jwt.hmac.HMACSigner.newSHA256Signer(hmac);
+      case "RS256" -> io.fusionauth.jwt.rsa.RSASigner.newSHA256Signer(pem(alg, true));
+      case "PS256" -> io.fusionauth.jwt.rsa.RSAPSSSigner.newSHA256Signer(pem(alg, true));
+      case "ES256" -> io.fusionauth.jwt.ec.ECSigner.newSHA256Signer(pem(alg, true));
+      case "ES384" -> io.fusionauth.jwt.ec.ECSigner.newSHA384Signer(pem(alg, true));
+      case "ES512" -> io.fusionauth.jwt.ec.ECSigner.newSHA512Signer(pem(alg, true));
+      case "EdDSA" -> io.fusionauth.jwt.ed.EdDSASigner.newSigner(pem(alg, true));
+      default -> throw new IllegalArgumentException("Unsupported algorithm " + alg);
+    };
+  }
+
+  static io.fusionauth.jwt.Verifier fusionVerifier(String alg) {
+    return switch (alg) {
+      case "HS256" -> io.fusionauth.jwt.hmac.HMACVerifier.newVerifier(hmac);
+      case "RS256" -> io.fusionauth.jwt.rsa.RSAVerifier.newVerifier(pem(alg, false));
+      case "PS256" -> io.fusionauth.jwt.rsa.RSAPSSVerifier.newVerifier(pem(alg, false));
+      case "ES256", "ES384", "ES512" -> io.fusionauth.jwt.ec.ECVerifier.newVerifier(pem(alg, false));
+      case "EdDSA" -> io.fusionauth.jwt.ed.EdDSAVerifier.newVerifier(pem(alg, false));
+      default -> throw new IllegalArgumentException("Unsupported algorithm " + alg);
+    };
+  }
+
+  static ZonedDateTime fusionTime(Object seconds) {
+    return ZonedDateTime.ofInstant(Instant.ofEpochSecond(((Number) seconds).longValue()), ZoneOffset.UTC);
+  }
+
+  static String fusionSign(String alg, Map<String, Object> payload) {
+    var jwt = new io.fusionauth.jwt.domain.JWT();
+    for (var claim : payload.entrySet()) {
+      switch (claim.getKey()) {
+        case "sub" -> jwt.setSubject((String) claim.getValue());
+        case "iat" -> jwt.setIssuedAt(fusionTime(claim.getValue()));
+        case "exp" -> jwt.setExpiration(fusionTime(claim.getValue()));
+        default -> jwt.addClaim(claim.getKey(), claim.getValue());
+      }
+    }
+    return io.fusionauth.jwt.domain.JWT.getEncoder().encode(jwt, fusionSigner(alg));
+  }
+
+  static void fusionVerify(String alg, String token) {
+    io.fusionauth.jwt.domain.JWT.getDecoder().decode(token, fusionVerifier(alg));
+  }
+
+  static void fusionKey(String json) {
+    JSONWebKey.parse(io.fusionauth.jwt.json.Mapper.deserialize(json.getBytes(StandardCharsets.UTF_8), JSONWebKey.class));
+  }
+
+  static void fusionGithub(Map<String, Object> github) {
+    var verifier = io.fusionauth.jwt.rsa.RSAVerifier.newVerifier((String) github.get("public_pem"));
+    io.fusionauth.jwt.domain.JWT.getDecoder().decode((String) github.get("token"), verifier);
+  }
+
   static Map<String, Object> attempt(Loader action, String json) {
     try {
       action.load(json);
@@ -206,6 +309,7 @@ public class Interop {
   @SuppressWarnings("unchecked")
   static void loadKeys(Map<String, Object> input) throws Exception {
     var keys = (Map<String, Map<String, Object>>) input.get("keys");
+    KEYS = keys;
     keyForAlgorithm = (Map<String, String>) input.get("key_for_algorithm");
     hmac = ((String) keys.get("hmac").get("secret")).getBytes(StandardCharsets.UTF_8);
     hmacKey = new SecretKeySpec(hmac, "HmacSHA256");
@@ -237,7 +341,11 @@ public class Interop {
             List.of("HS256", "RS256", "ES256", "ES384", "ES512"),
             (alg, payload) -> JWT.create().withHeader(Map.of("typ", "JWT")).withPayload(payload).sign(auth0Algorithm(alg)),
             (alg, token) -> JWT.require(auth0Algorithm(alg)).build().verify(token),
-            null, null, Interop::auth0Github));
+            null, null, Interop::auth0Github),
+        new Library("jose4j", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Interop::jose4jSign,
+            Interop::jose4jVerify, JsonWebKeySet::new, json -> JsonWebKey.Factory.newJwk(json), Interop::jose4jGithub),
+        new Library("fusionauth-jwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Interop::fusionSign,
+            Interop::fusionVerify, null, Interop::fusionKey, Interop::fusionGithub));
 
     var algorithms = (List<String>) input.get("algorithms");
     var payloads = (List<Map<String, Object>>) input.get("payloads");
@@ -293,7 +401,7 @@ public class Interop {
         } else {
           entry.put("github", attempt(ignored -> library.github().verify(github), ""));
         }
-        if (library.setLoader() == null) {
+        if (library.keyLoader() == null) {
           entry.put("jwks_unsupported", true);
         } else {
           var sets = new LinkedHashMap<String, Object>();
@@ -303,7 +411,9 @@ public class Interop {
             for (var key : (List<Object>) jwks.get("keys")) {
               keys.add(attempt(library.keyLoader(), json(key)));
             }
-            var loaded = attempt(library.setLoader(), json(jwks));
+            var loaded = library.setLoader() == null
+                ? new LinkedHashMap<String, Object>(Map.of("ok", false, "unsupported", true))
+                : attempt(library.setLoader(), json(jwks));
             loaded.put("keys", keys);
             sets.put((String) provider.get("provider"), loaded);
           }

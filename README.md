@@ -29,14 +29,14 @@ The report explains why each check matters, with a link to the RFC section behin
 
 | Language | Libraries |
 | --- | --- |
-| Node.js | [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken), [jose](https://github.com/panva/jose), [fast-jwt](https://github.com/nearform/fast-jwt) |
+| Node.js | [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken), [jose](https://github.com/panva/jose), [fast-jwt](https://github.com/nearform/fast-jwt), [jsrsasign](https://github.com/kjur/jsrsasign) |
 | Python | [PyJWT](https://github.com/jpadilla/pyjwt), [jwcrypto](https://github.com/latchset/jwcrypto), [joserfc](https://github.com/authlib/joserfc), [python-jose](https://github.com/mpdavis/python-jose) |
 | Go | [golang-jwt](https://github.com/golang-jwt/jwt), [go-jose](https://github.com/go-jose/go-jose), [jwx](https://github.com/lestrrat-go/jwx) |
-| Java | [jjwt](https://github.com/jwtk/jjwt), [nimbus-jose-jwt](https://connect2id.com/products/nimbus-jose-jwt), [java-jwt](https://github.com/auth0/java-jwt) |
-| .NET | [Microsoft.IdentityModel.JsonWebTokens and System.IdentityModel.Tokens.Jwt](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet), [jose-jwt](https://github.com/dvsekhvalnov/jose-jwt) |
+| Java | [jjwt](https://github.com/jwtk/jjwt), [nimbus-jose-jwt](https://connect2id.com/products/nimbus-jose-jwt), [java-jwt](https://github.com/auth0/java-jwt), [jose4j](https://bitbucket.org/b_c/jose4j), [fusionauth-jwt](https://github.com/FusionAuth/fusionauth-jwt) |
+| .NET | [Microsoft.IdentityModel.JsonWebTokens and System.IdentityModel.Tokens.Jwt](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet), [jose-jwt](https://github.com/dvsekhvalnov/jose-jwt), [JWT](https://github.com/jwt-dotnet/jwt) |
 | PHP | [firebase/php-jwt](https://github.com/firebase/php-jwt), [lcobucci/jwt](https://github.com/lcobucci/jwt), [web-token/jwt-library](https://github.com/web-token/jwt-library) |
-| Rust | [jsonwebtoken](https://github.com/Keats/jsonwebtoken), [josekit](https://github.com/hidekatsu-izuno/josekit-rs) |
-| Ruby | [jwt](https://github.com/jwt/ruby-jwt), [json-jwt](https://github.com/nov/json-jwt) |
+| Rust | [jsonwebtoken](https://github.com/Keats/jsonwebtoken), [josekit](https://github.com/hidekatsu-izuno/josekit-rs), [jwt-simple](https://github.com/jedisct1/rust-jwt-simple) |
+| Ruby | [jwt](https://github.com/jwt/ruby-jwt) with [jwt-eddsa](https://github.com/jwt/ruby-jwt-eddsa), [json-jwt](https://github.com/nov/json-jwt), and the ML-DSA extensions [jwt-pq](https://github.com/marcelopazzo/jwt-pq) and [pq_crypto-jwt](https://github.com/roman-haidarov/pq_crypto-jwt), each in its own process |
 
 The latest release of each library is installed on every run.
 

@@ -1,3 +1,5 @@
+mod simple;
+
 use std::{env, fs, path::Path};
 
 use josekit::{
@@ -199,13 +201,13 @@ fn main() {
     let input: Value = serde_json::from_str(&fs::read_to_string(work.join("input.json")).unwrap()).unwrap();
     let keys = Keys { input: input.clone() };
 
-    let libraries: [(&str, &[&str], SignFn, VerifyFn, LoadSetFn, LoadKeyFn, GithubFn); 2] = [
+    let libraries: [(&str, &[&str], SignFn, VerifyFn, Option<LoadSetFn>, LoadKeyFn, GithubFn); 3] = [
         (
             "jsonwebtoken",
             &["HS256", "RS256", "PS256", "ES256", "ES384", "EdDSA"],
             jsonwebtoken_sign,
             jsonwebtoken_verify,
-            jsonwebtoken_load_set,
+            Some(jsonwebtoken_load_set),
             jsonwebtoken_load_key,
             jsonwebtoken_github,
         ),
@@ -214,9 +216,18 @@ fn main() {
             &["HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"],
             josekit_sign,
             josekit_verify,
-            josekit_load_set,
+            Some(josekit_load_set),
             josekit_load_key,
             josekit_github,
+        ),
+        (
+            "jwt-simple",
+            &["HS256", "RS256", "PS256", "ES256", "ES384", "EdDSA", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"],
+            simple::sign,
+            simple::verify,
+            None,
+            simple::load_key,
+            simple::github,
         ),
     ];
 
@@ -288,7 +299,10 @@ fn main() {
                         .enumerate()
                         .map(|(index, key)| attempt(load_key(key, algorithms.get(index).and_then(|alg| alg.as_str()).unwrap_or(""))))
                         .collect();
-                    let mut loaded = attempt(load_set(jwks));
+                    let mut loaded = match load_set {
+                        Some(load_set) => attempt(load_set(jwks)),
+                        None => json!({ "ok": false, "unsupported": true }),
+                    };
                     loaded["keys"] = json!(keys);
                     sets.insert(provider["provider"].as_str().unwrap().into(), loaded);
                 }

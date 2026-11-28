@@ -166,8 +166,8 @@ CLAIMS = { 'sub' => 'interop', 'iat' => 1_700_000_000, 'exp' => 4_102_444_800 }.
 
 cases = VARIANTS.flat_map do |variant, algorithms, builder, wanted|
   algorithms.map do |alg|
-    segments = (0..1000).lazy.map do |nonce|
-      builder.call(alg, CLAIMS.merge('case' => variant, 'nonce' => nonce, 'data' => '?>~' * (1 + (nonce % 3))))
+    segments = (0..1000).lazy.map do |attempt|
+      builder.call(alg, CLAIMS.merge('case' => variant, 'attempt' => attempt, 'data' => '?>~' * (1 + (attempt % 3))))
     end.find { |candidate| wanted.call(candidate) }
     raise "Could not build #{variant} for #{alg}" unless segments
 

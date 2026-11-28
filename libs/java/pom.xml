@@ -16,6 +16,8 @@
     <java-jwt.version>4.6.2</java-jwt.version>
     <jackson.version>2.23.0</jackson.version>
     <tink.version>1.24.0</tink.version>
+    <jose4j.version>0.9.7</jose4j.version>
+    <fusionauth-jwt.version>7.0.0</fusionauth-jwt.version>
   </properties>
 
   <dependencyManagement>
@@ -61,6 +63,16 @@
       <artifactId>jackson-databind</artifactId>
     </dependency>
     <dependency>
+      <groupId>org.bitbucket.b_c</groupId>
+      <artifactId>jose4j</artifactId>
+      <version>${jose4j.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.fusionauth</groupId>
+      <artifactId>fusionauth-jwt</artifactId>
+      <version>${fusionauth-jwt.version}</version>
+    </dependency>
+    <dependency>
       <groupId>com.google.crypto.tink</groupId>
       <artifactId>tink</artifactId>
       <version>${tink.version}</version>
@@ -87,6 +99,14 @@
             <systemProperty>
               <key>version.java-jwt</key>
               <value>${java-jwt.version}</value>
+            </systemProperty>
+            <systemProperty>
+              <key>version.jose4j</key>
+              <value>${jose4j.version}</value>
+            </systemProperty>
+            <systemProperty>
+              <key>version.fusionauth-jwt</key>
+              <value>${fusionauth-jwt.version}</value>
             </systemProperty>
           </systemProperties>
         </configuration>

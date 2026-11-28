@@ -3,6 +3,9 @@ import path from 'node:path';
 import jsonwebtoken from 'jsonwebtoken';
 import * as jose from 'jose';
 import { createSigner, createVerifier } from 'fast-jwt';
+import jsrsasign from 'jsrsasign';
+
+const { KJUR, KEYUTIL } = jsrsasign;
 
 const [mode, work] = process.argv.slice(2);
 const input = JSON.parse(fs.readFileSync(path.join(work, 'input.json'), 'utf8'));
@@ -32,6 +35,15 @@ const message = (error) => `${error?.name ?? 'Error'}: ${error?.message ?? error
 const joseKey = async (alg, use) => {
   if (keyName(alg) === 'hmac') return new TextEncoder().encode(keys.hmac.secret);
   return use === 'sign' ? jose.importPKCS8(pemKey(alg, 'sign'), alg) : jose.importSPKI(pemKey(alg, 'verify'), alg);
+};
+
+const jsrsasignKey = (alg, use) =>
+  keyName(alg) === 'hmac' ? { utf8: keys.hmac.secret } : KEYUTIL.getKey(pemKey(alg, use));
+
+const jsrsasignVerify = (token, key, options) => {
+  if (!KJUR.jws.JWS.verifyJWT(token, key, { ...options, verifyAt: KJUR.jws.IntDate.get('now') })) {
+    throw new Error('verifyJWT returned false');
+  }
 };
 
 const libraries = [
@@ -73,6 +85,16 @@ const libraries = [
       createVerifier({ key: github.public_pem, algorithms: ['RS256'], allowedIss: github.issuer, allowedAud: github.audience })(github.token);
     },
   },
+  {
+    name: 'jsrsasign',
+    algorithms: ['HS256', 'RS256', 'PS256', 'ES256', 'ES384', 'ES512'],
+    sign: async (alg, payload) =>
+      KJUR.jws.JWS.sign(alg, JSON.stringify({ alg, typ: 'JWT' }), JSON.stringify(payload), jsrsasignKey(alg, 'sign')),
+    verify: async (alg, token) => jsrsasignVerify(token, jsrsasignKey(alg, 'verify'), { alg: [alg] }),
+    loadKey: async (jwk) => KEYUTIL.getKey(jwk),
+    github: async (github) =>
+      jsrsasignVerify(github.token, KEYUTIL.getKey(github.jwk), { alg: ['RS256'], iss: [github.issuer], aud: [github.audience] }),
+  },
 ];
 
 const results = [];
@@ -110,14 +132,15 @@ for (const library of libraries) {
     const github = JSON.parse(fs.readFileSync(path.join(work, 'github-token.json'), 'utf8'));
     const { providers } = JSON.parse(fs.readFileSync(path.join(work, 'keysets.json'), 'utf8'));
     entry.github = await attempt(github.error ? () => { throw new Error(github.error); } : () => library.github(github));
-    if (library.loadSet) {
+    if (library.loadKey) {
       entry.jwks = {};
       for (const provider of providers) {
         const keys = [];
         for (const [index, jwk] of provider.jwks.keys.entries()) {
           keys.push(await attempt(() => library.loadKey(jwk, provider.algorithms[index])));
         }
-        entry.jwks[provider.provider] = { ...(await attempt(() => library.loadSet(provider.jwks))), keys };
+        const set = library.loadSet ? await attempt(() => library.loadSet(provider.jwks)) : { ok: false, unsupported: true };
+        entry.jwks[provider.provider] = { ...set, keys };
       }
     } else {
       entry.jwks_unsupported = true;

@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="jose-jwt" Version="*" />
+    <PackageReference Include="JWT" Version="*" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="*" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="*" />
   </ItemGroup>
