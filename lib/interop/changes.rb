@@ -80,11 +80,19 @@ module Interop
           old = before[provider['provider']]
           next [] if old.nil? || old['error'] || provider['error']
 
-          %w[types alg use certificates extra_members findings].filter_map do |field|
-            next if old[field] == provider[field]
+          changes = []
+          changes << { 'provider' => provider['provider'], 'what' => 'keys', 'from' => old['keys'], 'to' => provider['keys'] } if old['keys'] != provider['keys']
+          %w[types alg use certificates].each do |field|
+            next if old[field].keys.sort == provider[field].keys.sort
 
-            { 'provider' => provider['provider'], 'what' => field, 'from' => old[field], 'to' => provider[field] }
+            changes << { 'provider' => provider['provider'], 'what' => field, 'from' => old[field].keys.sort, 'to' => provider[field].keys.sort }
           end
+          %w[extra_members findings].each do |field|
+            next if old[field].sort == provider[field].sort
+
+            changes << { 'provider' => provider['provider'], 'what' => field, 'from' => old[field], 'to' => provider[field] }
+          end
+          changes
         end
       end
     end
