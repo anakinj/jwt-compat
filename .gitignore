@@ -14,3 +14,7 @@
 /libs/ruby/vendor/
 /libs/ruby/.bundle/
 /libs/ruby/Gemfile.lock
+/_site/
+/history/
+/results.json
+/REPORT.md

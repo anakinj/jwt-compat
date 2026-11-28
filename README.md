@@ -38,7 +38,9 @@ The latest release of each library is installed on every run.
 
 ## Results
 
-The [Interop workflow](../../actions/workflows/interop.yml) runs every Monday and on every push. The report is in the summary of each run and attached to it as `REPORT.md`.
+The results are published at [jwt-interop.antman.dev](https://jwt-interop.antman.dev), with the latest run on the front page and every earlier run under History. Each run shows what changed since the one before: library versions, how libraries behave, and the keys identity providers publish.
+
+The [Interop workflow](../../actions/workflows/interop.yml) runs every Monday and on every push. After a run on `main`, it adds the run's `results.json` to the [`results`](../../tree/results) branch and rebuilds the site from all recorded runs with `bin/site.rb`. Each run's summary also shows the report, and the report is attached to the run as `REPORT.md` and `results.json`.
 
 ## Running it locally
 
@@ -54,8 +56,11 @@ ruby bin/gather.rb work
 bin/run ruby verify work
 
 ruby bin/jwks.rb work
-ruby bin/report.rb work > REPORT.md
+ruby bin/results.rb work work/results.json
+ruby bin/report.rb work/results.json > REPORT.md
 ```
+
+To build the site locally, put one or more `results.json` files in `history/runs/` and run `ruby bin/site.rb history _site`.
 
 Run `bin/install` and `bin/run` for each language in `libs/` you want to include.
 

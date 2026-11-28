@@ -2,115 +2,59 @@
 
 require 'json'
 
-work = ARGV.fetch(0, 'work')
-
-def load_json(path)
-  File.exist?(path) ? JSON.parse(File.read(path)) : nil
-end
-
-def load_all(pattern)
-  Dir[pattern].sort.map { |path| JSON.parse(File.read(path)) }
-end
+results = JSON.parse(File.read(ARGV.fetch(0, 'work/results.json')))
 
 def cell(text)
   text.to_s.gsub('|', '\|').gsub(/\s+/, ' ')
 end
 
-def header_alg(token)
-  segment = token.split('.').first.to_s
-  JSON.parse((segment + ('=' * (-segment.length % 4))).tr('-_', '+/').unpack1('m0'))['alg']
-rescue StandardError
-  nil
+def tally(counts)
+  counts.map { |value, count| count > 1 ? "#{value} ×#{count}" : value.to_s }.join(', ')
 end
 
-def token_issues(token, alg)
-  segments = token.split('.', -1)
-  issues = []
-  issues << "#{segments.size} parts" unless segments.size == 3
-  issues << 'padding' if segments.any? { |segment| segment.include?('=') }
-  issues << '`+` or `/`' if segments.any? { |segment| segment.match?(%r{[+/]}) }
-  issues << 'other characters' unless segments.all? { |segment| segment.match?(%r{\A[A-Za-z0-9_\-+/=]*\z}) }
-  actual = header_alg(token)
-  issues << "header says `#{actual}`" unless actual == alg
-  issues
-end
-
-def state(result)
-  return :missing if result.nil?
-  return :unsupported if result['unsupported']
-
-  result['ok'] ? :accepted : :rejected
-end
-
-def outcome(results, cases)
-  relevant = cases.reject { |item| %i[missing unsupported].include?(state(results[item['id']])) }
+def outcome(outcomes, cases)
+  relevant = cases.reject { |item| %w[missing unsupported].include?(outcomes.dig(item['id'], 'status') || 'missing') }
   return '–' if relevant.empty?
 
-  accepted = relevant.select { |item| state(results[item['id']]) == :accepted }
+  accepted = relevant.select { |item| outcomes.dig(item['id'], 'status') == 'accepted' }
   if accepted.size == relevant.size then 'accepts'
   elsif accepted.empty? then 'rejects'
   else "accepts #{accepted.map { |item| item['alg'] }.join(', ')}"
   end
 end
 
-input = load_json(File.join(work, 'input.json')) || abort("#{work}/input.json is missing")
-verify = load_json(File.join(work, 'verify.json')) || { 'tokens' => [] }
-produced = load_all(File.join(work, 'produced', '*.json'))
-verified = load_all(File.join(work, 'verified', '*.json'))
-jwks = load_json(File.join(work, 'jwks.json'))
-
-algorithms = input.fetch('algorithms')
-cases_by_variant = input.fetch('cases').group_by { |item| item['variant'] }
-consumers = verified.flat_map { |result| result.fetch('libraries').map { |library| [result.fetch('language'), library] } }
-
-encoding_variants = {
-  'padded_signature' => ['Padded signature', 'the normal token with `=` padding added to the signature'],
-  'standard_alphabet_signature' => ['`+` `/` in signature', 'the normal token with `-` and `_` in the signature replaced by `+` and `/`'],
-  'padded_everywhere' => ['Padding everywhere', 'base64url with padding in all three parts, signed over the padded parts. AWS Application Load Balancer issues tokens like this, and it is what `Base64.urlsafe_encode64` in Ruby and `base64.urlsafe_b64encode` in Python produce by default'],
-  'standard_base64_everywhere' => ['Standard Base64 everywhere', 'standard Base64 with padding in all three parts, signed over those parts']
-}
-edge_variants = {
-  'unknown_crit' => ['Unknown `crit`', 'an HS256 token whose `crit` header lists an extension nobody understands. RFC 7515 says it must be rejected'],
-  'alg_case' => ['`alg` in other case', '`hs256` instead of `HS256`, and `ED25519` instead of `Ed25519`. Algorithm names are case-sensitive'],
-  'high_s' => ['ECDSA high S', 'an ES256 signature using the larger of the two valid `s` values, which is the same signature written differently'],
-  'der_signature' => ['ECDSA DER signature', 'an ES256 signature in DER encoding instead of the fixed-length `r` and `s` that RFC 7518 requires'],
-  'pss_salt_zero' => ['PS256 without salt', 'a PS256 signature with an empty salt. RFC 7518 requires a salt as long as the hash'],
-  'pss_salt_max' => ['PS256 longest salt', 'a PS256 signature with the longest possible salt']
-}
+algorithms = results.fetch('algorithms')
+variants = results.fetch('variants')
+cases_by_variant = results.fetch('cases').group_by { |item| item['variant'] }
+versions = results.fetch('libraries').to_h { |library| [library['id'], library['version']] }
 
 out = []
 out << '# JWT interop report'
 out << ''
-out << "Generated #{Time.now.utc.strftime('%Y-%m-%d %H:%M UTC')}. `–` means the library doesn't support the algorithm."
+out << "Generated #{results.fetch('generated_at')}. `–` means the library doesn't support the algorithm."
 out << ''
 
 out << '## Tokens created by each library'
 out << ''
-out << "Each library signed the same #{input.fetch('payloads').size} payloads with each algorithm it supports. ✅ means every token was base64url without padding and its header named the algorithm that was asked for."
+out << 'Each library signed the same payloads with each algorithm it supports. ✅ means every token was base64url without padding and its header named the algorithm that was asked for.'
 out << ''
 out << "| Library | Version | #{algorithms.join(' | ')} |"
 out << "| --- | --- | #{algorithms.map { '---' }.join(' | ')} |"
-total = 0
-with_url_characters = 0
-produced.each do |result|
-  result.fetch('libraries').each do |library|
-    cells = algorithms.map do |alg|
-      if (error = library.dig('errors', alg))
-        "❌ #{cell(error[0, 80])}"
-      elsif (tokens = library.dig('tokens', alg))
-        total += tokens.size
-        with_url_characters += tokens.count { |token| token.match?(/[-_]/) }
-        issues = tokens.flat_map { |token| token_issues(token, alg) }.uniq
-        issues.empty? ? '✅' : "⚠️ #{issues.join(', ')}"
-      else
-        '–'
-      end
+results.fetch('produced').each do |id, by_algorithm|
+  cells = algorithms.map do |alg|
+    entry = by_algorithm[alg] || { 'status' => 'unsupported' }
+    case entry['status']
+    when 'ok' then '✅'
+    when 'issues' then "⚠️ #{entry['issues'].join(', ')}"
+    when 'error' then "❌ #{cell(entry['error'][0, 80])}"
+    else '–'
     end
-    out << "| #{result.fetch('language')}/#{library.fetch('name')} | #{library.fetch('version')} | #{cells.join(' | ')} |"
   end
+  out << "| #{id} | #{versions[id]} | #{cells.join(' | ')} |"
 end
+stats = results.fetch('token_stats')
 out << ''
-out << "#{with_url_characters} of #{total} tokens contain `-` or `_`, so a library using the standard alphabet would show `+` or `/`."
+out << "#{stats['with_url_characters']} of #{stats['total']} tokens contain `-` or `_`, so a library using the standard alphabet would show `+` or `/`."
 out << ''
 
 out << '## Verifying a normal token'
@@ -119,42 +63,38 @@ out << 'Each library tried to verify a correctly written token for each algorith
 out << ''
 out << "| Library | #{algorithms.join(' | ')} |"
 out << "| --- | #{algorithms.map { '---' }.join(' | ')} |"
-consumers.each do |language, library|
+results.fetch('verified').each do |id, outcomes|
   cells = algorithms.map do |alg|
-    case state(library.fetch('results')["case #{alg} canonical"])
-    when :accepted then '✅'
-    when :rejected then '❌'
-    else '–'
-    end
+    { 'accepted' => '✅', 'rejected' => '❌' }.fetch(outcomes.dig("case #{alg} canonical", 'status'), '–')
   end
-  out << "| #{language}/#{library.fetch('name')} | #{cells.join(' | ')} |"
+  out << "| #{id} | #{cells.join(' | ')} |"
 end
 out << ''
 
 [
-  ['Tokens with other encodings', 'Each library tried to verify a token written in another encoding. Every token carries a valid signature over its parts exactly as written, for HS256, RS256 and ES256.', encoding_variants],
-  ['Other edge cases', 'Each library tried to verify tokens that bend other rules. Every token carries a valid signature.', edge_variants]
-].each do |title, intro, variants|
+  ['encoding', 'Tokens with other encodings', 'Each library tried to verify a token written in another encoding. Every token carries a valid signature over its parts exactly as written, for HS256, RS256 and ES256.'],
+  ['edge', 'Other edge cases', 'Each library tried to verify tokens that bend other rules. Every token carries a valid signature.']
+].each do |group, title, intro|
+  group_variants = variants.select { |_, variant| variant['group'] == group }
   out << "## #{title}"
   out << ''
   out << intro
   out << ''
-  variants.each_value { |(name, description)| out << "- **#{name}:** #{description}." }
+  group_variants.each_value { |variant| out << "- **#{variant['title']}:** #{variant['description']}." }
   out << ''
-  out << "| Library | #{variants.values.map(&:first).join(' | ')} |"
-  out << "| --- | #{variants.map { '---' }.join(' | ')} |"
+  out << "| Library | #{group_variants.values.map { |variant| variant['title'] }.join(' | ')} |"
+  out << "| --- | #{group_variants.map { '---' }.join(' | ')} |"
   rejections = []
-  consumers.each do |language, library|
-    results = library.fetch('results')
-    cells = variants.keys.map do |variant|
+  results.fetch('verified').each do |id, outcomes|
+    cells = group_variants.keys.map do |variant|
       cases = cases_by_variant.fetch(variant, [])
       cases.each do |item|
-        result = results[item['id']]
-        rejections << ["#{language}/#{library.fetch('name')}", variant, item['alg'], result['error'].to_s[0, 160]] if state(result) == :rejected
+        entry = outcomes[item['id']]
+        rejections << [id, variant, item['alg'], entry['error'].to_s[0, 160]] if entry && entry['status'] == 'rejected'
       end
-      outcome(results, cases)
+      outcome(outcomes, cases)
     end
-    out << "| #{language}/#{library.fetch('name')} | #{cells.join(' | ')} |"
+    out << "| #{id} | #{cells.join(' | ')} |"
   end
   out << ''
   next if rejections.empty?
@@ -163,8 +103,8 @@ out << ''
   out << ''
   out << '| Library | Token | Algorithms | Error |'
   out << '| --- | --- | --- | --- |'
-  rejections.group_by { |name, variant, _, error| [name, variant, error] }.each do |(name, variant, error), rows|
-    out << "| #{name} | #{variants.fetch(variant).first} | #{rows.map { |row| row[2] }.join(', ')} | #{cell(error)} |"
+  rejections.group_by { |id, variant, _, error| [id, variant, error] }.each do |(id, variant, error), rows|
+    out << "| #{id} | #{variants.dig(variant, 'title')} | #{rows.map { |row| row[2] }.join(', ')} | #{cell(error)} |"
   end
   out << ''
   out << '</details>'
@@ -173,19 +113,15 @@ end
 
 out << '## Tokens from other libraries'
 out << ''
-library_tokens = verify.fetch('tokens').select { |token| token['source'] == 'library' }
-out << "Each library tried to verify the tokens created by the libraries above, #{library_tokens.size} in all, for the algorithms it supports."
+out << 'Each library tried to verify a sample of the tokens created by the libraries above, for the algorithms it supports.'
 out << ''
 out << '| Library | Verified | Failed for |'
 out << '| --- | --- | --- |'
 failures = []
-consumers.each do |language, library|
-  results = library.fetch('results')
-  supported = library_tokens.reject { |token| %i[missing unsupported].include?(state(results[token['id']])) }
-  failed = supported.reject { |token| state(results[token['id']]) == :accepted }
-  failed.each { |token| failures << ["#{language}/#{library.fetch('name')}", token, results.dig(token['id'], 'error').to_s[0, 160]] }
-  failed_for = failed.map { |token| "#{token['producer']} #{token['alg']}" }.uniq
-  out << "| #{language}/#{library.fetch('name')} | #{supported.size - failed.size} of #{supported.size} | #{failed_for.empty? ? '–' : cell(failed_for.join(', '))} |"
+results.fetch('cross').each do |id, summary|
+  summary['failures'].each { |failure| failures << [id, failure] }
+  failed_for = summary['failures'].map { |failure| "#{failure['producer']} #{failure['alg']}" }.uniq
+  out << "| #{id} | #{summary['verified']} of #{summary['total']} | #{failed_for.empty? ? '–' : cell(failed_for.join(', '))} |"
 end
 out << ''
 unless failures.empty?
@@ -193,15 +129,16 @@ unless failures.empty?
   out << ''
   out << '| Library | Algorithm | Error | Tokens from |'
   out << '| --- | --- | --- | --- |'
-  failures.group_by { |name, token, error| [name, token['alg'], error] }.each do |(name, alg, error), rows|
-    out << "| #{name} | #{alg} | #{cell(error)} | #{rows.map { |row| row[1]['producer'] }.uniq.join(', ')} |"
+  failures.group_by { |id, failure| [id, failure['alg'], failure['error']] }.each do |(id, alg, error), rows|
+    out << "| #{id} | #{alg} | #{cell(error)} | #{rows.map { |row| row[1]['producer'] }.uniq.join(', ')} |"
   end
   out << ''
   out << '</details>'
   out << ''
 end
 
-if jwks
+jwks = results.fetch('jwks')
+unless jwks.empty?
   out << '## JWKS from identity providers'
   out << ''
   out << 'The keys each provider publishes, found through its OpenID Connect discovery document.'
@@ -214,30 +151,18 @@ if jwks
   out << ''
   out << '| Provider | Keys | Key types | `alg` | `use` | Certificates | Other members | Encoding |'
   out << '| --- | --- | --- | --- | --- | --- | --- | --- |'
-  tally = lambda do |values|
-    values.tally.map { |value, count| count > 1 ? "#{value} ×#{count}" : value.to_s }.join(', ')
-  end
-  jwks.fetch('providers').each do |provider|
+  jwks.each do |provider|
     if provider['error']
       out << "| #{provider['provider']} | – | – | – | – | – | – | ❓ #{cell(provider['error'])} |"
       next
     end
-    keys = provider.fetch('key_details', [])
-    types = keys.map do |key|
-      bits = key['type'][/\ARSA (\d+)\z/, 1]
-      bits && bits.to_i < 2048 ? "#{key['type']} ⚠️" : key['type']
-    end
-    certificates = %w[x5c x5t x5t#S256].filter_map do |member|
-      count = keys.count { |key| key['members'].include?(member) }
-      "`#{member}` ×#{count}" if count.positive?
-    end
-    extra = keys.flat_map { |key| key['extra_members'] }
-    extra += ['key_ops'] if keys.any? { |key| key['key_ops'] }
+    types = provider['types'].to_h { |type, count| [(bits = type[/\ARSA (\d+)\z/, 1]) && bits.to_i < 2048 ? "#{type} ⚠️" : type, count] }
+    certificates = provider['certificates'].map { |member, count| "`#{member}` ×#{count}" }
+    extra = provider['extra_members'].map { |member| "`#{member}`" }
     findings = provider['findings']
     encoding = findings.empty? ? '✅' : "⚠️ #{cell(findings.first(3).join('; '))}#{findings.size > 3 ? " and #{findings.size - 3} more" : ''}"
-    out << "| [#{provider['provider']}](#{provider['jwks_uri']}) | #{keys.size} | #{tally.call(types)} | " \
-           "#{tally.call(keys.map { |key| key['alg'] || 'not set' })} | #{tally.call(keys.map { |key| key['use'] || 'not set' })} | " \
-           "#{certificates.empty? ? '–' : certificates.join(', ')} | #{extra.empty? ? '–' : extra.uniq.map { |member| "`#{member}`" }.join(', ')} | #{encoding} |"
+    out << "| [#{provider['provider']}](#{provider['jwks_uri']}) | #{provider['keys']} | #{tally(types)} | #{tally(provider['alg'])} | " \
+           "#{tally(provider['use'])} | #{certificates.empty? ? '–' : certificates.join(', ')} | #{extra.empty? ? '–' : extra.join(', ')} | #{encoding} |"
   end
   out << ''
 end
