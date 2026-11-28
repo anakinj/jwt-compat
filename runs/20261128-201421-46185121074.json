@@ -1,0 +1,4879 @@
+{
+  "schema": 1,
+  "generated_at": "2026-11-28T20:14:21Z",
+  "run": {
+    "id": "46185121074",
+    "url": "https://github.com/anakinj/jwt-interop/actions/runs/46185121074",
+    "commit": "f361d178b683c62122614ba1f288f56e05c6ff19",
+    "event": "push",
+    "slug": "20261128-201421-46185121074"
+  },
+  "algorithms": [
+    "HS256",
+    "RS256",
+    "PS256",
+    "ES256",
+    "ES384",
+    "ES512",
+    "EdDSA",
+    "Ed25519",
+    "ML-DSA-44",
+    "ML-DSA-65",
+    "ML-DSA-87"
+  ],
+  "variants": {
+    "canonical": {
+      "group": "normal",
+      "title": "Normal token",
+      "expected": "accepted",
+      "description": "base64url without padding, as RFC 7515 requires"
+    },
+    "padded_signature": {
+      "group": "encoding",
+      "title": "Padded signature",
+      "expected": "rejected",
+      "description": "the normal token with `=` padding added to the signature"
+    },
+    "standard_alphabet_signature": {
+      "group": "encoding",
+      "title": "`+` `/` in signature",
+      "expected": "rejected",
+      "description": "the normal token with `-` and `_` in the signature replaced by `+` and `/`"
+    },
+    "padded_everywhere": {
+      "group": "encoding",
+      "title": "Padding everywhere",
+      "expected": "rejected",
+      "description": "base64url with padding in all three parts, signed over the padded parts. AWS Application Load Balancer issues tokens like this, and it is what `Base64.urlsafe_encode64` in Ruby and `base64.urlsafe_b64encode` in Python produce by default"
+    },
+    "standard_base64_everywhere": {
+      "group": "encoding",
+      "title": "Standard Base64 everywhere",
+      "expected": "rejected",
+      "description": "standard Base64 with padding in all three parts, signed over those parts"
+    },
+    "unknown_crit": {
+      "group": "edge",
+      "title": "Unknown `crit`",
+      "expected": "rejected",
+      "description": "an HS256 token whose `crit` header lists an extension nobody understands. RFC 7515 says it must be rejected"
+    },
+    "alg_case": {
+      "group": "edge",
+      "title": "`alg` in other case",
+      "expected": "rejected",
+      "description": "`hs256` instead of `HS256`, and `ED25519` instead of `Ed25519`. Algorithm names are case-sensitive"
+    },
+    "high_s": {
+      "group": "edge",
+      "title": "ECDSA high S",
+      "expected": "accepted",
+      "description": "an ES256 signature using the larger of the two valid `s` values, which is the same signature written differently"
+    },
+    "der_signature": {
+      "group": "edge",
+      "title": "ECDSA DER signature",
+      "expected": "rejected",
+      "description": "an ES256 signature in DER encoding instead of the fixed-length `r` and `s` that RFC 7518 requires"
+    },
+    "pss_salt_zero": {
+      "group": "edge",
+      "title": "PS256 without salt",
+      "expected": "rejected",
+      "description": "a PS256 signature with an empty salt. RFC 7518 requires a salt as long as the hash"
+    },
+    "pss_salt_max": {
+      "group": "edge",
+      "title": "PS256 longest salt",
+      "expected": "rejected",
+      "description": "a PS256 signature with the longest possible salt"
+    }
+  },
+  "cases": [
+    {
+      "id": "case HS256 canonical",
+      "alg": "HS256",
+      "variant": "canonical"
+    },
+    {
+      "id": "case RS256 canonical",
+      "alg": "RS256",
+      "variant": "canonical"
+    },
+    {
+      "id": "case PS256 canonical",
+      "alg": "PS256",
+      "variant": "canonical"
+    },
+    {
+      "id": "case ES256 canonical",
+      "alg": "ES256",
+      "variant": "canonical"
+    },
+    {
+      "id": "case ES384 canonical",
+      "alg": "ES384",
+      "variant": "canonical"
+    },
+    {
+      "id": "case ES512 canonical",
+      "alg": "ES512",
+      "variant": "canonical"
+    },
+    {
+      "id": "case EdDSA canonical",
+      "alg": "EdDSA",
+      "variant": "canonical"
+    },
+    {
+      "id": "case Ed25519 canonical",
+      "alg": "Ed25519",
+      "variant": "canonical"
+    },
+    {
+      "id": "case ML-DSA-44 canonical",
+      "alg": "ML-DSA-44",
+      "variant": "canonical"
+    },
+    {
+      "id": "case ML-DSA-65 canonical",
+      "alg": "ML-DSA-65",
+      "variant": "canonical"
+    },
+    {
+      "id": "case ML-DSA-87 canonical",
+      "alg": "ML-DSA-87",
+      "variant": "canonical"
+    },
+    {
+      "id": "case HS256 padded_signature",
+      "alg": "HS256",
+      "variant": "padded_signature"
+    },
+    {
+      "id": "case RS256 padded_signature",
+      "alg": "RS256",
+      "variant": "padded_signature"
+    },
+    {
+      "id": "case ES256 padded_signature",
+      "alg": "ES256",
+      "variant": "padded_signature"
+    },
+    {
+      "id": "case HS256 standard_alphabet_signature",
+      "alg": "HS256",
+      "variant": "standard_alphabet_signature"
+    },
+    {
+      "id": "case RS256 standard_alphabet_signature",
+      "alg": "RS256",
+      "variant": "standard_alphabet_signature"
+    },
+    {
+      "id": "case ES256 standard_alphabet_signature",
+      "alg": "ES256",
+      "variant": "standard_alphabet_signature"
+    },
+    {
+      "id": "case HS256 padded_everywhere",
+      "alg": "HS256",
+      "variant": "padded_everywhere"
+    },
+    {
+      "id": "case RS256 padded_everywhere",
+      "alg": "RS256",
+      "variant": "padded_everywhere"
+    },
+    {
+      "id": "case ES256 padded_everywhere",
+      "alg": "ES256",
+      "variant": "padded_everywhere"
+    },
+    {
+      "id": "case HS256 standard_base64_everywhere",
+      "alg": "HS256",
+      "variant": "standard_base64_everywhere"
+    },
+    {
+      "id": "case RS256 standard_base64_everywhere",
+      "alg": "RS256",
+      "variant": "standard_base64_everywhere"
+    },
+    {
+      "id": "case ES256 standard_base64_everywhere",
+      "alg": "ES256",
+      "variant": "standard_base64_everywhere"
+    },
+    {
+      "id": "case HS256 unknown_crit",
+      "alg": "HS256",
+      "variant": "unknown_crit"
+    },
+    {
+      "id": "case HS256 alg_case",
+      "alg": "HS256",
+      "variant": "alg_case"
+    },
+    {
+      "id": "case Ed25519 alg_case",
+      "alg": "Ed25519",
+      "variant": "alg_case"
+    },
+    {
+      "id": "case ES256 high_s",
+      "alg": "ES256",
+      "variant": "high_s"
+    },
+    {
+      "id": "case ES256 der_signature",
+      "alg": "ES256",
+      "variant": "der_signature"
+    },
+    {
+      "id": "case PS256 pss_salt_zero",
+      "alg": "PS256",
+      "variant": "pss_salt_zero"
+    },
+    {
+      "id": "case PS256 pss_salt_max",
+      "alg": "PS256",
+      "variant": "pss_salt_max"
+    }
+  ],
+  "libraries": [
+    {
+      "id": "dotnet/Microsoft.IdentityModel.JsonWebTokens",
+      "language": "dotnet",
+      "name": "Microsoft.IdentityModel.JsonWebTokens",
+      "version": "8.23.0",
+      "url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet"
+    },
+    {
+      "id": "dotnet/System.IdentityModel.Tokens.Jwt",
+      "language": "dotnet",
+      "name": "System.IdentityModel.Tokens.Jwt",
+      "version": "8.23.0",
+      "url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet"
+    },
+    {
+      "id": "dotnet/jose-jwt",
+      "language": "dotnet",
+      "name": "jose-jwt",
+      "version": "5.3.0",
+      "url": "https://github.com/dvsekhvalnov/jose-jwt"
+    },
+    {
+      "id": "go/go-jose",
+      "language": "go",
+      "name": "go-jose",
+      "version": "v4.1.9",
+      "url": "https://github.com/go-jose/go-jose"
+    },
+    {
+      "id": "go/golang-jwt",
+      "language": "go",
+      "name": "golang-jwt",
+      "version": "v5.3.1",
+      "url": "https://github.com/golang-jwt/jwt"
+    },
+    {
+      "id": "go/jwx",
+      "language": "go",
+      "name": "jwx",
+      "version": "v4.7.0",
+      "url": "https://github.com/lestrrat-go/jwx"
+    },
+    {
+      "id": "java/java-jwt",
+      "language": "java",
+      "name": "java-jwt",
+      "version": "4.5.0",
+      "url": "https://github.com/auth0/java-jwt"
+    },
+    {
+      "id": "java/jjwt",
+      "language": "java",
+      "name": "jjwt",
+      "version": "0.12.6",
+      "url": "https://github.com/jwtk/jjwt"
+    },
+    {
+      "id": "java/nimbus-jose-jwt",
+      "language": "java",
+      "name": "nimbus-jose-jwt",
+      "version": "10.3",
+      "url": "https://bitbucket.org/connect2id/nimbus-jose-jwt"
+    },
+    {
+      "id": "node/fast-jwt",
+      "language": "node",
+      "name": "fast-jwt",
+      "version": "6.3.7",
+      "url": "https://github.com/nearform/fast-jwt"
+    },
+    {
+      "id": "node/jose",
+      "language": "node",
+      "name": "jose",
+      "version": "6.2.18",
+      "url": "https://github.com/panva/jose"
+    },
+    {
+      "id": "node/jsonwebtoken",
+      "language": "node",
+      "name": "jsonwebtoken",
+      "version": "9.0.3",
+      "url": "https://github.com/auth0/node-jsonwebtoken"
+    },
+    {
+      "id": "php/firebase/php-jwt",
+      "language": "php",
+      "name": "firebase/php-jwt",
+      "version": "v7.2.2",
+      "url": "https://github.com/firebase/php-jwt"
+    },
+    {
+      "id": "php/lcobucci/jwt",
+      "language": "php",
+      "name": "lcobucci/jwt",
+      "version": "5.7.0",
+      "url": "https://github.com/lcobucci/jwt"
+    },
+    {
+      "id": "php/web-token/jwt-library",
+      "language": "php",
+      "name": "web-token/jwt-library",
+      "version": "4.2.8",
+      "url": "https://github.com/web-token/jwt-library"
+    },
+    {
+      "id": "python/PyJWT",
+      "language": "python",
+      "name": "PyJWT",
+      "version": "2.15.1",
+      "url": "https://github.com/jpadilla/pyjwt"
+    },
+    {
+      "id": "python/joserfc",
+      "language": "python",
+      "name": "joserfc",
+      "version": "1.8.0",
+      "url": "https://github.com/authlib/joserfc"
+    },
+    {
+      "id": "python/jwcrypto",
+      "language": "python",
+      "name": "jwcrypto",
+      "version": "1.6.2",
+      "url": "https://github.com/latchset/jwcrypto"
+    },
+    {
+      "id": "python/python-jose",
+      "language": "python",
+      "name": "python-jose",
+      "version": "3.5.0",
+      "url": "https://github.com/mpdavis/python-jose"
+    },
+    {
+      "id": "ruby/json-jwt",
+      "language": "ruby",
+      "name": "json-jwt",
+      "version": "1.17.2",
+      "url": "https://github.com/nov/json-jwt"
+    },
+    {
+      "id": "ruby/jwt",
+      "language": "ruby",
+      "name": "jwt",
+      "version": "3.3.2 (jwt-eddsa 2.0.0)",
+      "url": "https://github.com/jwt/ruby-jwt"
+    },
+    {
+      "id": "rust/josekit",
+      "language": "rust",
+      "name": "josekit",
+      "version": "0.11.0",
+      "url": "https://github.com/hidekatsu-izuno/josekit-rs"
+    },
+    {
+      "id": "rust/jsonwebtoken",
+      "language": "rust",
+      "name": "jsonwebtoken",
+      "version": "12.0.0",
+      "url": "https://github.com/Keats/jsonwebtoken"
+    }
+  ],
+  "produced": {
+    "dotnet/Microsoft.IdentityModel.JsonWebTokens": {
+      "EdDSA": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "ML-DSA-44": {
+        "status": "ok"
+      },
+      "ML-DSA-65": {
+        "status": "ok"
+      },
+      "ML-DSA-87": {
+        "status": "ok"
+      }
+    },
+    "dotnet/System.IdentityModel.Tokens.Jwt": {
+      "EdDSA": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "ML-DSA-44": {
+        "status": "ok"
+      },
+      "ML-DSA-65": {
+        "status": "ok"
+      },
+      "ML-DSA-87": {
+        "status": "ok"
+      }
+    },
+    "dotnet/jose-jwt": {
+      "EdDSA": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      }
+    },
+    "go/golang-jwt": {
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      }
+    },
+    "go/go-jose": {
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "ML-DSA-44": {
+        "status": "ok"
+      },
+      "ML-DSA-65": {
+        "status": "ok"
+      },
+      "ML-DSA-87": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      }
+    },
+    "go/jwx": {
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "Ed25519": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "ML-DSA-44": {
+        "status": "ok"
+      },
+      "ML-DSA-65": {
+        "status": "ok"
+      },
+      "ML-DSA-87": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      }
+    },
+    "java/jjwt": {
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      }
+    },
+    "java/nimbus-jose-jwt": {
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      },
+      "Ed25519": {
+        "status": "ok"
+      }
+    },
+    "java/java-jwt": {
+      "PS256": {
+        "status": "unsupported"
+      },
+      "EdDSA": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      }
+    },
+    "node/jsonwebtoken": {
+      "EdDSA": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      }
+    },
+    "node/jose": {
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      },
+      "Ed25519": {
+        "status": "ok"
+      },
+      "ML-DSA-44": {
+        "status": "ok"
+      },
+      "ML-DSA-65": {
+        "status": "ok"
+      },
+      "ML-DSA-87": {
+        "status": "ok"
+      }
+    },
+    "node/fast-jwt": {
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      }
+    },
+    "php/firebase/php-jwt": {
+      "PS256": {
+        "status": "unsupported"
+      },
+      "ES512": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      }
+    },
+    "php/lcobucci/jwt": {
+      "PS256": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      }
+    },
+    "php/web-token/jwt-library": {
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      }
+    },
+    "python/PyJWT": {
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      }
+    },
+    "python/jwcrypto": {
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      },
+      "Ed25519": {
+        "status": "ok"
+      },
+      "ML-DSA-44": {
+        "status": "ok"
+      },
+      "ML-DSA-65": {
+        "status": "ok"
+      },
+      "ML-DSA-87": {
+        "status": "ok"
+      }
+    },
+    "python/joserfc": {
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      },
+      "Ed25519": {
+        "status": "ok"
+      }
+    },
+    "python/python-jose": {
+      "PS256": {
+        "status": "unsupported"
+      },
+      "EdDSA": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      }
+    },
+    "ruby/jwt": {
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      },
+      "Ed25519": {
+        "status": "ok"
+      }
+    },
+    "ruby/json-jwt": {
+      "EdDSA": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      }
+    },
+    "rust/jsonwebtoken": {
+      "ES512": {
+        "status": "unsupported"
+      },
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      }
+    },
+    "rust/josekit": {
+      "Ed25519": {
+        "status": "unsupported"
+      },
+      "ML-DSA-44": {
+        "status": "unsupported"
+      },
+      "ML-DSA-65": {
+        "status": "unsupported"
+      },
+      "ML-DSA-87": {
+        "status": "unsupported"
+      },
+      "HS256": {
+        "status": "ok"
+      },
+      "RS256": {
+        "status": "ok"
+      },
+      "PS256": {
+        "status": "ok"
+      },
+      "ES256": {
+        "status": "ok"
+      },
+      "ES384": {
+        "status": "ok"
+      },
+      "ES512": {
+        "status": "ok"
+      },
+      "EdDSA": {
+        "status": "ok"
+      }
+    }
+  },
+  "token_stats": {
+    "total": 2064,
+    "with_url_characters": 2049
+  },
+  "verified": {
+    "dotnet/Microsoft.IdentityModel.JsonWebTokens": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "unsupported"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "accepted"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.SymmetricSecurityKey, KeyId: '', InternalId: "
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.RsaSecurityKey, KeyId: '', InternalId: 'KGHbk"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.ECDsaSecurityKey, KeyId: '', InternalId: 'fR_"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.SymmetricSecurityKey, KeyId: '', InternalId: "
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.RsaSecurityKey, KeyId: '', InternalId: 'KGHbk"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.ECDsaSecurityKey, KeyId: '', InternalId: 'fR_"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.SymmetricSecurityKey, KeyId: '', InternalId: "
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.ECDsaSecurityKey, KeyId: '', InternalId: 'fR_"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.RsaSecurityKey, KeyId: '', InternalId: 'KGHbk"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.RsaSecurityKey, KeyId: '', InternalId: 'KGHbk"
+      }
+    },
+    "dotnet/System.IdentityModel.Tokens.Jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "unsupported"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "accepted"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "SecurityTokenMalformedException: IDX12709: CanReadToken() returned false. JWT is not well formed.\nThe token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.SymmetricSecurityKey, KeyId: '', InternalId: "
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.ECDsaSecurityKey, KeyId: '', InternalId: 'fR_"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.RsaSecurityKey, KeyId: '', InternalId: 'KGHbk"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "SecurityTokenSignatureKeyNotFoundException: IDX10517: Signature validation failed. The token's kid is missing. Keys tried: 'Microsoft.IdentityModel.Tokens.RsaSecurityKey, KeyId: '', InternalId: 'KGHbk"
+      }
+    },
+    "dotnet/jose-jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "unsupported"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "IntegrityException: Invalid signature."
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "IntegrityException: Invalid signature."
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "IntegrityException: Invalid signature."
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "IntegrityException: Invalid signature."
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "IntegrityException: Invalid signature."
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "IntegrityException: Invalid signature."
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "InvalidAlgorithmException: The algorithm type passed to the Decode method did not match the algorithm type in the header."
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "IntegrityException: Invalid signature."
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "IntegrityException: Invalid signature."
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "IntegrityException: Invalid signature."
+      }
+    },
+    "go/golang-jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode signature: illegal base64 data at input byte 43"
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode signature: illegal base64 data at input byte 342"
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode signature: illegal base64 data at input byte 86"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode signature: illegal base64 data at input byte 3"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode signature: illegal base64 data at input byte 14"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode signature: illegal base64 data at input byte 8"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode claim: illegal base64 data at input byte 135"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode claim: illegal base64 data at input byte 135"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode claim: illegal base64 data at input byte 135"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode claim: illegal base64 data at input byte 143"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode claim: illegal base64 data at input byte 143"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token is malformed: could not base64 decode claim: illegal base64 data at input byte 143"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "*fmt.wrapError: token is unverifiable: signing method (alg) is unavailable"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "*fmt.wrapErrors: token signature is invalid: crypto/ecdsa: verification error"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "accepted"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "accepted"
+      }
+    },
+    "go/go-jose": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "accepted"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 43"
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 342"
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 86"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 3"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 14"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 8"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 135"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 135"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 135"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 143"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 143"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "base64.CorruptInputError: illegal base64 data at input byte 143"
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "*errors.errorString: go-jose/go-jose: unsupported critical header"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "*jose.ErrUnexpectedSignatureAlgorithm: unexpected signature algorithm \"hs256\"; expected [\"HS256\"]"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "*errors.errorString: go-jose/go-jose: error in cryptographic primitive"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "accepted"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "accepted"
+      }
+    },
+    "go/jwx": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "accepted"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: failed to verify signature #1 with key []uint8: invalid HMAC signature\njws.Verify: signature #1 c"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: failed to verify signature #1 with key *rsa.PublicKey: crypto/rsa: verification error\njws.Verify:"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: failed to verify signature #1 with key *ecdsa.PublicKey: invalid ECDSA signature\njws.Verify: sign"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: failed to verify signature #1 with key []uint8: invalid HMAC signature\njws.Verify: signature #1 c"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: failed to verify signature #1 with key *rsa.PublicKey: crypto/rsa: verification error\njws.Verify:"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: failed to verify signature #1 with key *ecdsa.PublicKey: invalid ECDSA signature\njws.Verify: sign"
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: signature #1 has invalid \"crit\" header: jws.Verify: \"crit\" header references extension \"urn:examp"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: failed to parse jws: jws.Parse: failed to parse compact format: failed to parse JOSE headers: json: cannot unmarshal JSON object into Go jws.stdHeaders: failed to decode v"
+      },
+      "case Ed25519 alg_case": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: failed to parse jws: jws.Parse: failed to parse compact format: failed to parse JOSE headers: json: cannot unmarshal JSON object into Go jws.stdHeaders: failed to decode v"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: failed to verify signature #1 with key *ecdsa.PublicKey: dsig.VerifyECDSA: failed to unpack ECDSA"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: failed to verify signature #1 with key *rsa.PublicKey: crypto/rsa: verification error\njws.Verify:"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "jws.verifyError: jws.Verify: could not verify message using any of the signatures or keys: jws.Verify: failed to verify signature #1 with key *rsa.PublicKey: crypto/rsa: verification error\njws.Verify:"
+      }
+    },
+    "java/jjwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "MalformedJwtException: Invalid Base64Url JWS signature: Z99/KZsHpnd9jBtq/V4jZwd8aNckDLHaQ8Clp+40yPg"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "MalformedJwtException: Invalid Base64Url JWS signature: SLLXexDs4CDBt6/n9Ca9/YqqJspXhFsoqqhPVHgVit2UbcJ6w7UM0Vp/DgfbRX1t1V56GGpzWb4XN87Ou1w1Y1Stl2Zw8QR5OpiERmSP5a2dPZy/a+jT35hcr07w7BlcG9uVKe67sKC7JJvB"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "MalformedJwtException: Invalid Base64Url JWS signature: BdNa3Edb+xWGLMAxsUKgm5LDRSFtXK9hQprPrtZ1V1zVcaEKr0p54WFDoIFWvHT5VATiVgWWbt2gJCfHRhVE7A"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "MalformedJwtException: Invalid Base64Url payload: <redacted>"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "MalformedJwtException: Invalid Base64Url payload: <redacted>"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "MalformedJwtException: Invalid Base64Url payload: <redacted>"
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "UnsupportedJwtException: Protected Header 'crit' (Critical) set references unsupported header name 'urn:example:unknown'. Application developers expecting to support a JWT extension using header 'urn:"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "SignatureException: Unsupported signature algorithm 'hs256'"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "SignatureException: Unable to verify Elliptic Curve signature using provided ECPublicKey: Provided signature is 568 bits (71 bytes) but ES256 signatures must be exactly 512 bits (64 bytes) per [RFC 75"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "SignatureException: JWT signature does not match locally computed signature. JWT validity cannot be asserted and should not be trusted."
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "SignatureException: JWT signature does not match locally computed signature. JWT validity cannot be asserted and should not be trusted."
+      }
+    },
+    "java/nimbus-jose-jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "IllegalStateException: Signature verification failed"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "IllegalStateException: Unexpected algorithm hs256"
+      },
+      "case Ed25519 alg_case": {
+        "status": "rejected",
+        "error": "IllegalStateException: Unexpected algorithm ED25519"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "IllegalStateException: Signature verification failed"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "IllegalStateException: Signature verification failed"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "IllegalStateException: Signature verification failed"
+      }
+    },
+    "java/java-jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "unsupported"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "unsupported"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "SignatureVerificationException: The Token's Signature resulted invalid when verified using the Algorithm: HmacSHA256"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "SignatureVerificationException: The Token's Signature resulted invalid when verified using the Algorithm: SHA256withRSA"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "SignatureVerificationException: The Token's Signature resulted invalid when verified using the Algorithm: SHA256withECDSA"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "JWTDecodeException: The input is not a valid base 64 encoded string."
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "JWTDecodeException: The input is not a valid base 64 encoded string."
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "JWTDecodeException: The input is not a valid base 64 encoded string."
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "AlgorithmMismatchException: The provided Algorithm doesn't match the one defined in the JWT's Header."
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "SignatureVerificationException: The Token's Signature resulted invalid when verified using the Algorithm: SHA256withECDSA"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "unsupported"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "unsupported"
+      }
+    },
+    "node/jsonwebtoken": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "unsupported"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid token"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid algorithm"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "TypeError: \"ES256\" signatures must be \"64\" bytes, saw \"71\""
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid signature"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "JsonWebTokenError: invalid signature"
+      }
+    },
+    "node/jose": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "accepted"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "JWSInvalid: Failed to base64url decode the signature"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "JWSInvalid: Failed to base64url decode the signature"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "JWSInvalid: Failed to base64url decode the signature"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "JWSInvalid: Failed to base64url decode the signature"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "JWSInvalid: Failed to base64url decode the signature"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "JWSInvalid: Failed to base64url decode the signature"
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "JOSENotSupported: Extension Header Parameter \"urn:example:unknown\" is not recognized"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "JOSEAlgNotAllowed: \"alg\" (Algorithm) Header Parameter value not allowed"
+      },
+      "case Ed25519 alg_case": {
+        "status": "rejected",
+        "error": "JOSEAlgNotAllowed: \"alg\" (Algorithm) Header Parameter value not allowed"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "JWSSignatureVerificationFailed: signature verification failed"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "JWSSignatureVerificationFailed: signature verification failed"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "JWSSignatureVerificationFailed: signature verification failed"
+      }
+    },
+    "node/fast-jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "Error: The token signature is invalid."
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "Error: The token signature is invalid."
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "Error: The token signature is invalid."
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "Error: The token signature is invalid."
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "Error: The token signature is invalid."
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "Error: The token signature is invalid."
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "Error: The token payload is not a valid base64url serialized JSON."
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "Error: The token payload is not a valid base64url serialized JSON."
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "Error: The token payload is not a valid base64url serialized JSON."
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "Error: The token payload is not a valid base64url serialized JSON."
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "Error: The token payload is not a valid base64url serialized JSON."
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "Error: The token payload is not a valid base64url serialized JSON."
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "Error: Critical extension \"urn:example:unknown\" is not supported."
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "Error: The token algorithm is invalid."
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "Error: Cannot verify the signature."
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "Error: The token signature is invalid."
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "Error: The token signature is invalid."
+      }
+    },
+    "php/firebase/php-jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "unsupported"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "unsupported"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "UnexpectedValueException: Algorithm not supported"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "SignatureInvalidException: Signature verification failed"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "unsupported"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "unsupported"
+      }
+    },
+    "php/lcobucci/jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "unsupported"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "CannotDecodeContent: Error while decoding from Base64Url, invalid base64 characters detected"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "RequiredConstraintsViolated: The token violates some mandatory constraints, details:\n- Token signer mismatch"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "RequiredConstraintsViolated: The token violates some mandatory constraints, details:\n- Token signature mismatch"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "unsupported"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "unsupported"
+      }
+    },
+    "php/web-token/jwt-library": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "InvalidArgumentException: Unsupported input"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "RuntimeException: Unexpected algorithm"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "RuntimeException: Signature verification failed"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "RuntimeException: Signature verification failed"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "RuntimeException: Signature verification failed"
+      }
+    },
+    "python/PyJWT": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "DecodeError: Invalid crypto padding"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "DecodeError: Invalid crypto padding"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "DecodeError: Invalid crypto padding"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "DecodeError: Invalid payload padding"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "DecodeError: Invalid payload padding"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "DecodeError: Invalid payload padding"
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "InvalidTokenError: Unsupported critical extension: urn:example:unknown"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "InvalidAlgorithmError: The specified alg value is not allowed"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "InvalidSignatureError: Signature verification failed"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "InvalidSignatureError: Signature verification failed"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "InvalidSignatureError: Signature verification failed"
+      }
+    },
+    "python/jwcrypto": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "accepted"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "InvalidJWSObject: Invalid JWS Object [Invalid format]"
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "InvalidJWSSignature: Verification failed for all signatures['Failed: [InvalidJWSObject(\\'Invalid JWS Object [Unknown critical header: \"urn:example:unknown\"]\\')]']"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "InvalidJWSSignature: Verification failed for all signatures[\"Failed: [InvalidJWSOperation('Algorithm not allowed')]\"]"
+      },
+      "case Ed25519 alg_case": {
+        "status": "rejected",
+        "error": "InvalidJWSSignature: Verification failed for all signatures[\"Failed: [InvalidJWSOperation('Algorithm not allowed')]\"]"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "InvalidJWSSignature: Verification failed for all signatures[\"Failed: [InvalidJWSSignature('Verification failed')]\"]"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "InvalidJWSSignature: Verification failed for all signatures[\"Failed: [InvalidJWSSignature('Verification failed')]\"]"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "InvalidJWSSignature: Verification failed for all signatures[\"Failed: [InvalidJWSSignature('Verification failed')]\"]"
+      }
+    },
+    "python/joserfc": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "BadSignatureError: bad_signature: "
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "BadSignatureError: bad_signature: "
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "BadSignatureError: bad_signature: "
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "BadSignatureError: bad_signature: "
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "BadSignatureError: bad_signature: "
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "BadSignatureError: bad_signature: "
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "DecodeError: decode_error: Invalid payload"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "DecodeError: decode_error: Invalid payload"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "DecodeError: decode_error: Invalid payload"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "DecodeError: decode_error: Invalid payload"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "DecodeError: decode_error: Invalid payload"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "DecodeError: decode_error: Invalid payload"
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "UnsupportedHeaderError: unsupported_header: Unsupported ['urn:example:unknown'] in header"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "UnsupportedAlgorithmError: unsupported_algorithm: Algorithm of 'hs256' is not supported"
+      },
+      "case Ed25519 alg_case": {
+        "status": "rejected",
+        "error": "UnsupportedAlgorithmError: unsupported_algorithm: Algorithm of 'ED25519' is not supported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "BadSignatureError: bad_signature: "
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "BadSignatureError: bad_signature: "
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "BadSignatureError: bad_signature: "
+      }
+    },
+    "python/python-jose": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "unsupported"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "unsupported"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "JWTError: The specified alg value is not allowed"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "JWTError: Signature verification failed."
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "unsupported"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "unsupported"
+      }
+    },
+    "ruby/jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "accepted"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "accepted"
+      },
+      "case Ed25519 alg_case": {
+        "status": "accepted"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "JWT::VerificationError: Signature verification failed"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "accepted"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "accepted"
+      }
+    },
+    "ruby/json-jwt": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "unsupported"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case RS256 padded_signature": {
+        "status": "accepted"
+      },
+      "case ES256 padded_signature": {
+        "status": "accepted"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "accepted"
+      },
+      "case HS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "accepted"
+      },
+      "case HS256 unknown_crit": {
+        "status": "accepted"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "JSON::JWS::UnexpectedAlgorithm: Unexpected alg header"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "JSON::JWS::VerificationFailed: JSON::JWS::VerificationFailed"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "JSON::JWS::VerificationFailed: JSON::JWS::VerificationFailed"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "JSON::JWS::VerificationFailed: JSON::JWS::VerificationFailed"
+      }
+    },
+    "rust/jsonwebtoken": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "unsupported"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid padding"
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid padding"
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid padding"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid symbol 47, offset 3."
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid symbol 47, offset 14."
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid symbol 43, offset 8."
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid padding"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid padding"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid padding"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid symbol 47, offset 6."
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid symbol 43, offset 4."
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "Base64 error: Invalid symbol 47, offset 77."
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "InvalidToken"
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "JSON error: unknown variant `hs256`, expected one of `HS256`, `HS384`, `HS512`, `ES256`, `ES384`, `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `EdDSA` at line 1 column 14"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "InvalidSignature"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "InvalidSignature"
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "InvalidSignature"
+      }
+    },
+    "rust/josekit": {
+      "case HS256 canonical": {
+        "status": "accepted"
+      },
+      "case RS256 canonical": {
+        "status": "accepted"
+      },
+      "case PS256 canonical": {
+        "status": "accepted"
+      },
+      "case ES256 canonical": {
+        "status": "accepted"
+      },
+      "case ES384 canonical": {
+        "status": "accepted"
+      },
+      "case ES512 canonical": {
+        "status": "accepted"
+      },
+      "case EdDSA canonical": {
+        "status": "accepted"
+      },
+      "case Ed25519 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-44 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-65 canonical": {
+        "status": "unsupported"
+      },
+      "case ML-DSA-87 canonical": {
+        "status": "unsupported"
+      },
+      "case HS256 padded_signature": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid padding"
+      },
+      "case RS256 padded_signature": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid padding"
+      },
+      "case ES256 padded_signature": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid padding"
+      },
+      "case HS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid symbol 47, offset 3."
+      },
+      "case RS256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid symbol 47, offset 14."
+      },
+      "case ES256 standard_alphabet_signature": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid symbol 43, offset 8."
+      },
+      "case HS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid padding"
+      },
+      "case RS256 padded_everywhere": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid padding"
+      },
+      "case ES256 padded_everywhere": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid padding"
+      },
+      "case HS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid symbol 47, offset 6."
+      },
+      "case RS256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid symbol 43, offset 4."
+      },
+      "case ES256 standard_base64_everywhere": {
+        "status": "rejected",
+        "error": "Invalid JWS format: Invalid symbol 47, offset 77."
+      },
+      "case HS256 unknown_crit": {
+        "status": "rejected",
+        "error": "Invalid JWS format: The critical name 'urn:example:unknown' is not supported."
+      },
+      "case HS256 alg_case": {
+        "status": "rejected",
+        "error": "Invalid JWS format: The JWS alg header claim is not HS256: hs256"
+      },
+      "case Ed25519 alg_case": {
+        "status": "unsupported"
+      },
+      "case ES256 high_s": {
+        "status": "accepted"
+      },
+      "case ES256 der_signature": {
+        "status": "rejected",
+        "error": "Invalid signature: A signature size must be 64: 71"
+      },
+      "case PS256 pss_salt_zero": {
+        "status": "rejected",
+        "error": "Invalid signature: The signature does not match."
+      },
+      "case PS256 pss_salt_max": {
+        "status": "rejected",
+        "error": "Invalid signature: The signature does not match."
+      }
+    }
+  },
+  "cross": {
+    "dotnet/Microsoft.IdentityModel.JsonWebTokens": {
+      "verified": 450,
+      "total": 450,
+      "failures": []
+    },
+    "dotnet/System.IdentityModel.Tokens.Jwt": {
+      "verified": 450,
+      "total": 450,
+      "failures": []
+    },
+    "dotnet/jose-jwt": {
+      "verified": 396,
+      "total": 396,
+      "failures": []
+    },
+    "go/golang-jwt": {
+      "verified": 444,
+      "total": 444,
+      "failures": []
+    },
+    "go/go-jose": {
+      "verified": 498,
+      "total": 498,
+      "failures": []
+    },
+    "go/jwx": {
+      "verified": 516,
+      "total": 516,
+      "failures": []
+    },
+    "java/jjwt": {
+      "verified": 444,
+      "total": 444,
+      "failures": []
+    },
+    "java/nimbus-jose-jwt": {
+      "verified": 462,
+      "total": 462,
+      "failures": []
+    },
+    "java/java-jwt": {
+      "verified": 339,
+      "total": 339,
+      "failures": []
+    },
+    "node/jsonwebtoken": {
+      "verified": 396,
+      "total": 396,
+      "failures": []
+    },
+    "node/jose": {
+      "verified": 516,
+      "total": 516,
+      "failures": []
+    },
+    "node/fast-jwt": {
+      "verified": 444,
+      "total": 444,
+      "failures": []
+    },
+    "php/firebase/php-jwt": {
+      "verified": 324,
+      "total": 324,
+      "failures": []
+    },
+    "php/lcobucci/jwt": {
+      "verified": 387,
+      "total": 387,
+      "failures": []
+    },
+    "php/web-token/jwt-library": {
+      "verified": 444,
+      "total": 444,
+      "failures": []
+    },
+    "python/PyJWT": {
+      "verified": 444,
+      "total": 444,
+      "failures": []
+    },
+    "python/jwcrypto": {
+      "verified": 516,
+      "total": 516,
+      "failures": []
+    },
+    "python/joserfc": {
+      "verified": 462,
+      "total": 462,
+      "failures": []
+    },
+    "python/python-jose": {
+      "verified": 339,
+      "total": 339,
+      "failures": []
+    },
+    "ruby/jwt": {
+      "verified": 462,
+      "total": 462,
+      "failures": []
+    },
+    "ruby/json-jwt": {
+      "verified": 396,
+      "total": 396,
+      "failures": []
+    },
+    "rust/jsonwebtoken": {
+      "verified": 381,
+      "total": 381,
+      "failures": []
+    },
+    "rust/josekit": {
+      "verified": 444,
+      "total": 444,
+      "failures": []
+    }
+  },
+  "jwks": [
+    {
+      "provider": "Apple",
+      "issuer": "https://appleid.apple.com",
+      "jwks_uri": "https://appleid.apple.com/auth/keys",
+      "keys": 3,
+      "types": {
+        "RSA 2048": 3
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 3
+      },
+      "use": {
+        "sig": 3
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Atlassian",
+      "issuer": "https://auth.atlassian.com",
+      "jwks_uri": "https://auth.atlassian.com/.well-known/jwks.json",
+      "keys": 6,
+      "types": {
+        "RSA 2048": 6
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 6
+      },
+      "use": {
+        "sig": 6
+      },
+      "certificates": {
+        "x5c": 6,
+        "x5t": 6
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Auth0 samples tenant",
+      "issuer": "https://samples.auth0.com",
+      "jwks_uri": "https://samples.auth0.com/.well-known/jwks.json",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {
+        "x5c": 2,
+        "x5t": 2
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "BankID Norway",
+      "issuer": "https://auth.bankid.no/auth/realms/prod",
+      "jwks_uri": "https://auth.bankid.no/auth/realms/prod/protocol/openid-connect/certs",
+      "keys": 6,
+      "types": {
+        "EC P-256": 2,
+        "RSA 2048": 3,
+        "RSA 3072": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "ES256": 2,
+        "RS256": 4
+      },
+      "use": {
+        "sig": 5,
+        "enc": 1
+      },
+      "certificates": {
+        "x5c": 6,
+        "x5t": 6,
+        "x5t#S256": 6
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Bitbucket Pipelines",
+      "issuer": "https://api.bitbucket.org/2.0/workspaces/atlassian/pipelines-config/identity/oidc",
+      "jwks_uri": "https://api.bitbucket.org/2.0/workspaces/atlassian/pipelines-config/identity/oidc/keys.json",
+      "keys": 3,
+      "types": {
+        "RSA 3072": 3
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 3
+      },
+      "use": {
+        "sig": 3
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Buildkite",
+      "issuer": "https://agent.buildkite.com",
+      "jwks_uri": "https://agent.buildkite.com/.well-known/jwks",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {
+        "x5c": 1,
+        "x5t": 1
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "CILogon",
+      "issuer": "https://cilogon.org",
+      "jwks_uri": "https://cilogon.org/oauth2/certs",
+      "keys": 3,
+      "types": {
+        "RSA 2048": 3
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1,
+        "RS512": 1,
+        "RS384": 1
+      },
+      "use": {
+        "sig": 3
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "ClassLink",
+      "issuer": "https://launchpad.classlink.com",
+      "jwks_uri": "https://launchpad.classlink.com/oauth2/v2/jwks",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Clever",
+      "issuer": "https://clever.com",
+      "jwks_uri": "https://clever.com/oauth/certs",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Coinbase",
+      "issuer": "https://login.coinbase.com",
+      "jwks_uri": "https://login.coinbase.com/.well-known/jwks.json",
+      "keys": 5,
+      "types": {
+        "RSA 4096": 5
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 5
+      },
+      "use": {
+        "sig": 5
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Connect2id demo",
+      "issuer": "https://demo.c2id.com",
+      "jwks_uri": "https://demo.c2id.com/jwks.json",
+      "keys": 10,
+      "types": {
+        "RSA 2048": 2,
+        "EC P-256": 2,
+        "EC P-384": 2,
+        "EC P-521": 2,
+        "EC secp256k1": 1,
+        "OKP Ed25519": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 10
+      },
+      "use": {
+        "sig": 6,
+        "enc": 4
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Curity demo",
+      "issuer": "https://login-demo.curity.io/oauth/v2/oauth-anonymous",
+      "jwks_uri": "https://login-demo.curity.io/oauth/v2/oauth-anonymous/jwks",
+      "keys": 2,
+      "types": {
+        "EC P-256": 1,
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "ES256": 1,
+        "RS256": 1
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {
+        "x5t": 1
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Discord",
+      "issuer": "https://discord.com",
+      "jwks_uri": "https://discord.com/api/oauth2/keys",
+      "keys": 1,
+      "types": {
+        "RSA 4096": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Dropbox",
+      "issuer": "https://www.dropbox.com",
+      "jwks_uri": "https://www.dropbox.com/.well-known/jwks",
+      "keys": 5,
+      "types": {
+        "RSA 2048": 5
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 5
+      },
+      "use": {
+        "sig": 5
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Duende IdentityServer demo",
+      "issuer": "https://demo.duendesoftware.com",
+      "jwks_uri": "https://demo.duendesoftware.com/.well-known/openid-configuration/jwks",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {
+        "x5c": 1,
+        "x5t": 1
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "EGI Check-in",
+      "issuer": "https://aai.egi.eu/auth/realms/egi",
+      "jwks_uri": "https://aai.egi.eu/auth/realms/egi/protocol/openid-connect/certs",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1,
+        "RSA-OAEP": 1
+      },
+      "use": {
+        "sig": 1,
+        "enc": 1
+      },
+      "certificates": {
+        "x5c": 2,
+        "x5t": 2,
+        "x5t#S256": 2
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Epic Games",
+      "issuer": "https://api.epicgames.dev/epic/oauth/v1",
+      "jwks_uri": "https://api.epicgames.dev/epic/oauth/v1/.well-known/jwks.json",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 1,
+        "RSA 4096": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "not set": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Facebook",
+      "issuer": "https://www.facebook.com",
+      "jwks_uri": "https://www.facebook.com/.well-known/oauth/openid/jwks/",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "FranceConnect",
+      "issuer": "https://oidc.franceconnect.gouv.fr/api/v2",
+      "jwks_uri": "https://oidc.franceconnect.gouv.fr/api/v2/jwks",
+      "keys": 2,
+      "types": {
+        "EC P-256": 1,
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "ES256": 1,
+        "RS256": 1
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "GitHub Actions",
+      "issuer": "https://token.actions.githubusercontent.com",
+      "jwks_uri": "https://token.actions.githubusercontent.com/.well-known/jwks",
+      "keys": 4,
+      "types": {
+        "RSA 2048": 4
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 4
+      },
+      "use": {
+        "sig": 4
+      },
+      "certificates": {
+        "x5c": 3,
+        "x5t": 3
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "GitLab",
+      "issuer": "https://gitlab.com",
+      "jwks_uri": "https://gitlab.com/oauth/discovery/keys",
+      "keys": 3,
+      "types": {
+        "RSA 4096": 1,
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 3
+      },
+      "use": {
+        "sig": 3
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "GOV.UK One Login",
+      "issuer": "https://oidc.account.gov.uk",
+      "jwks_uri": "https://oidc.account.gov.uk/.well-known/jwks.json",
+      "keys": 3,
+      "types": {
+        "EC P-256": 2,
+        "RSA 4096": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "ES256": 2,
+        "RS256": 1
+      },
+      "use": {
+        "sig": 3
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Google",
+      "issuer": "https://accounts.google.com",
+      "jwks_uri": "https://www.googleapis.com/oauth2/v3/certs",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "HCP Terraform",
+      "issuer": "https://app.terraform.io",
+      "jwks_uri": "https://app.terraform.io/.well-known/jwks",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Huawei",
+      "issuer": "https://oauth-login.cloud.huawei.com",
+      "jwks_uri": "https://oauth-login.cloud.huawei.com/oauth2/v3/certs",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Hugging Face",
+      "issuer": "https://huggingface.co",
+      "jwks_uri": "https://huggingface.co/oauth/jwks",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 1
+      },
+      "use": {
+        "not set": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "ID-porten",
+      "issuer": "https://idporten.no",
+      "jwks_uri": "https://idporten.no/jwks.json",
+      "keys": 2,
+      "types": {
+        "RSA 3072": 1,
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 2
+      },
+      "use": {
+        "sig": 1,
+        "enc": 1
+      },
+      "certificates": {
+        "x5c": 1
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Intuit",
+      "issuer": "https://oauth.platform.intuit.com/op/v1",
+      "jwks_uri": "https://oauth.platform.intuit.com/op/v1/jwks",
+      "keys": 2,
+      "types": {
+        "RSA 1024": 1,
+        "RSA 2048": 1
+      },
+      "small_rsa": 1,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "itsme",
+      "issuer": "https://idp.prd.itsme.services/v2",
+      "jwks_uri": "https://idp.prd.itsme.services/v2/jwkSet",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 2
+      },
+      "use": {
+        "sig": 1,
+        "enc": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "JumpCloud",
+      "issuer": "https://oauth.id.jumpcloud.com",
+      "jwks_uri": "https://oauth.id.jumpcloud.com/.well-known/jwks.json",
+      "keys": 6,
+      "types": {
+        "RSA 4096": 6
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 6
+      },
+      "use": {
+        "sig": 6
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Kakao",
+      "issuer": "https://kauth.kakao.com",
+      "jwks_uri": "https://kauth.kakao.com/.well-known/jwks.json",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "LINE",
+      "issuer": "https://access.line.me",
+      "jwks_uri": "https://api.line.me/oauth2/v2.1/certs",
+      "keys": 20,
+      "types": {
+        "EC P-256": 20
+      },
+      "small_rsa": 0,
+      "alg": {
+        "ES256": 20
+      },
+      "use": {
+        "sig": 20
+      },
+      "certificates": {},
+      "extra_members": [
+        "xvalue",
+        "yvalue"
+      ],
+      "findings": []
+    },
+    {
+      "provider": "LinkedIn",
+      "issuer": "https://www.linkedin.com/oauth",
+      "jwks_uri": "https://www.linkedin.com/oauth/openid/jwks",
+      "keys": 1,
+      "types": {
+        "RSA 4096": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 1
+      },
+      "use": {
+        "not set": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Login.gov",
+      "issuer": "https://secure.login.gov",
+      "jwks_uri": "https://secure.login.gov/api/openid_connect/certs",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Microsoft Entra ID",
+      "issuer": "https://login.microsoftonline.com/common/v2.0",
+      "jwks_uri": "https://login.microsoftonline.com/common/discovery/v2.0/keys",
+      "keys": 8,
+      "types": {
+        "RSA 2048": 8
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 8
+      },
+      "use": {
+        "sig": 8
+      },
+      "certificates": {
+        "x5c": 8,
+        "x5t": 8
+      },
+      "extra_members": [
+        "cloud_instance_name",
+        "issuer"
+      ],
+      "findings": []
+    },
+    {
+      "provider": "Microsoft account",
+      "issuer": "https://login.live.com",
+      "jwks_uri": "https://nexus.passport.com/public/partner/discovery/key",
+      "keys": 3,
+      "types": {
+        "RSA 2048": 3
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 3
+      },
+      "use": {
+        "sig": 3
+      },
+      "certificates": {
+        "x5c": 3,
+        "x5t": 3
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Naver",
+      "issuer": "https://nid.naver.com",
+      "jwks_uri": "https://nid.naver.com/oauth2/jwks",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 2
+      },
+      "use": {
+        "not set": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Okta",
+      "issuer": "https://login.okta.com",
+      "jwks_uri": "https://login.okta.com/oauth2/v1/keys",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "ORCID",
+      "issuer": "https://orcid.org",
+      "jwks_uri": "https://orcid.org/oauth/jwks",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "PayPal",
+      "issuer": "https://www.paypal.com",
+      "jwks_uri": "https://api.paypal.com/v1/oauth2/certs",
+      "keys": 27,
+      "types": {
+        "RSA 2048": 15,
+        "EC P-256": 11,
+        "OKP X25519": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 6,
+        "not set": 12,
+        "PS256": 7,
+        "RSA-OAEP-256": 2
+      },
+      "use": {
+        "sig": 16,
+        "not set": 9,
+        "enc": 2
+      },
+      "certificates": {
+        "x5c": 2,
+        "x5t#S256": 2
+      },
+      "extra_members": [
+        "acr"
+      ],
+      "findings": []
+    },
+    {
+      "provider": "Roblox",
+      "issuer": "https://apis.roblox.com/oauth",
+      "jwks_uri": "https://apis.roblox.com/oauth/v1/certs",
+      "keys": 1,
+      "types": {
+        "EC P-256": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "ES256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Salesforce",
+      "issuer": "https://login.salesforce.com",
+      "jwks_uri": "https://login.salesforce.com/id/keys",
+      "keys": 3,
+      "types": {
+        "RSA 4096": 3
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 3
+      },
+      "use": {
+        "sig": 3
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Shopify",
+      "issuer": "https://accounts.shopify.com",
+      "jwks_uri": "https://accounts.shopify.com/oauth/discovery/keys",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Sigstore",
+      "issuer": "https://oauth2.sigstore.dev/auth",
+      "jwks_uri": "https://oauth2.sigstore.dev/auth/keys",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Singpass",
+      "issuer": "https://id.singpass.gov.sg",
+      "jwks_uri": "https://id.singpass.gov.sg/.well-known/keys",
+      "keys": 1,
+      "types": {
+        "EC P-256": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "not set": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Slack",
+      "issuer": "https://slack.com",
+      "jwks_uri": "https://slack.com/openid/connect/keys",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "not set": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Spotify",
+      "issuer": "https://accounts.spotify.com",
+      "jwks_uri": "https://accounts.spotify.com/oidc/certs/v1",
+      "keys": 3,
+      "types": {
+        "RSA 2048": 3
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 3
+      },
+      "use": {
+        "sig": 3
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "TARA (Estonia)",
+      "issuer": "https://tara.ria.ee",
+      "jwks_uri": "https://tara.ria.ee/oidc/jwks",
+      "keys": 2,
+      "types": {
+        "RSA 4096": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Telegram",
+      "issuer": "https://oauth.telegram.org",
+      "jwks_uri": "https://oauth.telegram.org/.well-known/jwks.json",
+      "keys": 4,
+      "types": {
+        "RSA 2048": 1,
+        "EC P-256": 1,
+        "OKP Ed25519": 1,
+        "EC secp256k1": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1,
+        "ES256": 1,
+        "EdDSA": 1,
+        "ES256K": 1
+      },
+      "use": {
+        "not set": 1,
+        "sig": 3
+      },
+      "certificates": {},
+      "extra_members": [
+        "ext",
+        "key_ops"
+      ],
+      "findings": []
+    },
+    {
+      "provider": "Twitch",
+      "issuer": "https://id.twitch.tv/oauth2",
+      "jwks_uri": "https://id.twitch.tv/oauth2/keys",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Webex",
+      "issuer": "https://idbroker.webex.com/idb",
+      "jwks_uri": "https://idbroker.webex.com/idb/oauth2/v2/keys/verificationjwk",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Xero",
+      "issuer": "https://identity.xero.com",
+      "jwks_uri": "https://identity.xero.com/.well-known/openid-configuration/jwks",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {
+        "x5c": 1,
+        "x5t": 1
+      },
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Yahoo",
+      "issuer": "https://api.login.yahoo.com",
+      "jwks_uri": "https://api.login.yahoo.com/openid/v1/certs",
+      "keys": 6,
+      "types": {
+        "RSA 1024": 4,
+        "EC P-256": 2
+      },
+      "small_rsa": 4,
+      "alg": {
+        "RS256": 4,
+        "ES256": 2
+      },
+      "use": {
+        "sig": 6
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Yahoo Japan",
+      "issuer": "https://auth.login.yahoo.co.jp/yconnect/v2",
+      "jwks_uri": "https://auth.login.yahoo.co.jp/yconnect/v2/jwks",
+      "keys": 2,
+      "types": {
+        "RSA 2048": 2
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 2
+      },
+      "use": {
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Zoho",
+      "issuer": "https://accounts.zoho.com",
+      "jwks_uri": "https://accounts.zoho.com/oauth/v2/keys",
+      "keys": 3,
+      "types": {
+        "RSA 2048": 3
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 3
+      },
+      "use": {
+        "enc": 1,
+        "sig": 2
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    },
+    {
+      "provider": "Zoom",
+      "issuer": "https://zoom.us",
+      "jwks_uri": "https://zoom.us/oauth2/oidc/jwks",
+      "keys": 1,
+      "types": {
+        "RSA 2048": 1
+      },
+      "small_rsa": 0,
+      "alg": {
+        "RS256": 1
+      },
+      "use": {
+        "sig": 1
+      },
+      "certificates": {},
+      "extra_members": [],
+      "findings": []
+    }
+  ]
+}
