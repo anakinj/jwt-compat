@@ -1,0 +1,184 @@
+---
+name: Interop
+
+"on":
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Prepare keys and tokens
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          ruby-version: "3.4"
+      - run: ruby bin/prepare.rb work
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: input
+          path: work/input.json
+          retention-days: 7
+
+  produce:
+    name: Produce (${{ matrix.language }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [node, python, go, java, dotnet, php, rust, ruby]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-language
+        with:
+          language: ${{ matrix.language }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: input
+          path: work
+      - run: bin/run "$LANGUAGE" produce work
+        env:
+          LANGUAGE: ${{ matrix.language }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: produced-${{ matrix.language }}
+          path: work/produced/${{ matrix.language }}.json
+          retention-days: 7
+
+  gather:
+    name: Gather tokens to verify
+    needs: produce
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          ruby-version: "3.4"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: input
+          path: work
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: produced-*
+          merge-multiple: true
+          path: work/produced
+      - run: ruby bin/gather.rb work
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify
+          path: work/verify.json
+          retention-days: 7
+
+  verify:
+    name: Verify (${{ matrix.language }})
+    needs: gather
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [node, python, go, java, dotnet, php, rust, ruby]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-language
+        with:
+          language: ${{ matrix.language }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: input
+          path: work
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verify
+          path: work
+      - run: bin/run "$LANGUAGE" verify work
+        env:
+          LANGUAGE: ${{ matrix.language }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-${{ matrix.language }}
+          path: work/verified/${{ matrix.language }}.json
+          retention-days: 7
+
+  jwks:
+    name: Check identity provider JWKS
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          ruby-version: "3.4"
+      - run: ruby bin/jwks.rb work
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jwks
+          path: work/jwks.json
+          retention-days: 7
+
+  report:
+    name: Report
+    needs: [produce, verify, jwks]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          ruby-version: "3.4"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Collect results
+        run: |
+          mkdir -p work/produced work/verified
+          cp artifacts/input/input.json work/
+          if [ -d artifacts/verify ]; then cp artifacts/verify/verify.json work/; fi
+          if [ -d artifacts/jwks ]; then cp artifacts/jwks/jwks.json work/; fi
+          for file in artifacts/produced-*/*.json; do [ -e "$file" ] && cp "$file" work/produced/; done
+          for file in artifacts/verified-*/*.json; do [ -e "$file" ] && cp "$file" work/verified/; done
+      - run: ruby bin/report.rb work > REPORT.md
+      - run: cat REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: REPORT.md
+          retention-days: 30

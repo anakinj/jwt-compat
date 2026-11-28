@@ -1,0 +1,10 @@
+{
+  "name": "jwt-interop-node",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fast-jwt": "^6.3.7",
+    "jose": "^6.2.18",
+    "jsonwebtoken": "^9.0.3"
+  }
+}

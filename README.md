@@ -1,0 +1,64 @@
+# JWT interop
+
+Checks how JWT libraries in different languages handle each other's tokens, and how strictly they decode tokens that aren't written the way RFC 7515 says.
+
+## What it checks
+
+1. **Tokens each library creates.** Every library signs the same payloads with HS256, RS256 and ES256. Each token is checked for being base64url without padding.
+2. **Tokens from every other library.** Every library verifies a sample of the tokens the others created.
+3. **The same token written in different ways.** Every library tries to verify a token that is
+   - written normally,
+   - given a padded signature,
+   - given `+` and `/` in the signature,
+   - padded in all three parts, as AWS Application Load Balancer does,
+   - written in standard Base64 in all three parts.
+
+   Each version carries a valid signature over its parts exactly as written.
+4. **JWKS from identity providers.** The public keys of well-known providers are checked for padding or the standard alphabet in values that should be base64url.
+
+## Libraries
+
+| Language | Libraries |
+| --- | --- |
+| Node.js | [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken), [jose](https://github.com/panva/jose), [fast-jwt](https://github.com/nearform/fast-jwt) |
+| Python | [PyJWT](https://github.com/jpadilla/pyjwt), [jwcrypto](https://github.com/latchset/jwcrypto), [joserfc](https://github.com/authlib/joserfc), [python-jose](https://github.com/mpdavis/python-jose) |
+| Go | [golang-jwt](https://github.com/golang-jwt/jwt), [go-jose](https://github.com/go-jose/go-jose), [jwx](https://github.com/lestrrat-go/jwx) |
+| Java | [jjwt](https://github.com/jwtk/jjwt), [nimbus-jose-jwt](https://connect2id.com/products/nimbus-jose-jwt), [java-jwt](https://github.com/auth0/java-jwt) |
+| .NET | [Microsoft.IdentityModel.JsonWebTokens and System.IdentityModel.Tokens.Jwt](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet), [jose-jwt](https://github.com/dvsekhvalnov/jose-jwt) |
+| PHP | [firebase/php-jwt](https://github.com/firebase/php-jwt), [lcobucci/jwt](https://github.com/lcobucci/jwt), [web-token/jwt-library](https://github.com/web-token/jwt-library) |
+| Rust | [jsonwebtoken](https://github.com/Keats/jsonwebtoken), [josekit](https://github.com/hidekatsu-izuno/josekit-rs) |
+| Ruby | [jwt](https://github.com/jwt/ruby-jwt), [json-jwt](https://github.com/nov/json-jwt) |
+
+The latest release of each library is installed on every run.
+
+## Results
+
+The [Interop workflow](../../actions/workflows/interop.yml) runs every Monday and on every push. The report is in the summary of each run and attached to it as `REPORT.md`.
+
+## Running it locally
+
+Install the toolchains for the languages you want, then:
+
+```sh
+ruby bin/prepare.rb work
+
+bin/install ruby
+bin/run ruby produce work
+
+ruby bin/gather.rb work
+bin/run ruby verify work
+
+ruby bin/jwks.rb work
+ruby bin/report.rb work > REPORT.md
+```
+
+Run `bin/install` and `bin/run` for each language in `libs/` you want to include.
+
+## How a runner works
+
+Each directory in `libs/` has a runner that takes a mode and a work directory:
+
+- `produce` reads `input.json` and writes `produced/<language>.json` with the tokens each library created.
+- `verify` reads `input.json` and `verify.json` and writes `verified/<language>.json` with whether each library accepted each token.
+
+`input.json` holds freshly generated test keys, the payloads to sign and the hand-built tokens. `verify.json` holds the hand-built tokens plus a sample of the tokens from every library. To add a library, add it to the runner for its language and to the table above.

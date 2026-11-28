@@ -1,0 +1,16 @@
+/work/
+/libs/node/node_modules/
+/libs/node/package-lock.json
+/libs/python/.venv/
+/libs/python/__pycache__/
+/libs/go/go.sum
+/libs/java/target/
+/libs/dotnet/bin/
+/libs/dotnet/obj/
+/libs/php/vendor/
+/libs/php/composer.lock
+/libs/rust/target/
+/libs/rust/Cargo.lock
+/libs/ruby/vendor/
+/libs/ruby/.bundle/
+/libs/ruby/Gemfile.lock

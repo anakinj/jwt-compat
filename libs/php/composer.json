@@ -1,0 +1,15 @@
+{
+    "name": "anakinj/jwt-interop-php",
+    "description": "PHP runner for the JWT interop tests",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "firebase/php-jwt": "^7.2",
+        "lcobucci/jwt": "^5.7",
+        "web-token/jwt-library": "^4.2"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

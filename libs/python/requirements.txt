@@ -1,0 +1,4 @@
+PyJWT[crypto]
+jwcrypto
+joserfc
+python-jose[cryptography]

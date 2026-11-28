@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+language=$1
+cd "$(dirname "$0")/../libs/$language"
+
+case $language in
+  node) npm install --no-audit --no-fund ;;
+  python) python -m pip install --quiet -r requirements.txt ;;
+  go) go mod tidy ;;
+  java) mvn --batch-mode --quiet compile ;;
+  dotnet) dotnet build --configuration Release --nologo ;;
+  php) composer update --no-interaction --no-progress ;;
+  rust) cargo build --release ;;
+  ruby) bundle install ;;
+  *) echo "Unknown language $language" >&2; exit 1 ;;
+esac
