@@ -158,6 +158,11 @@ def changes_section(changes, previous, root)
   "<section id=\"changes\"><h2>Changes</h2>#{parts.join("\n")}</section>"
 end
 
+ROLE_NOTES = {
+  'encryption' => 'An encryption key, not used for signatures',
+  'short' => 'An RSA key shorter than 2048 bits, which RFC 7518 does not allow for signatures'
+}.freeze
+
 def keys_section(run, versions)
   keys = run['keys'] || { 'providers' => {}, 'libraries' => {} }
   github = run['github_token'] || { 'token' => { 'error' => 'Not checked in this run' }, 'libraries' => {} }
@@ -198,7 +203,7 @@ def keys_section(run, versions)
     key = providers.dig(name, index) || {}
     label = [key['type'], key['alg'], key['use'] && "use #{key['use']}"].compact.join(' · ')
     ["<th scope=\"row\">#{h(name)}</th>", td(key['kid'] ? "<code>#{h(key['kid'].to_s[0, 24])}</code>" : "key #{index + 1}", html: true),
-     td(label, key['role'] == 'encryption' ? 'na' : nil, title: key['role'] == 'encryption' ? 'An encryption key, not used for signatures' : nil),
+     td(label, %w[encryption short].include?(key['role']) ? 'na' : nil, title: ROLE_NOTES[key['role']]),
      td(by.map(&:first).join(', '), key['role'] == 'signing' ? 'warn' : nil, title: by.map { |library, error| "#{library}: #{error}" }.join("\n"))]
   end
   token = github['token']
@@ -213,7 +218,7 @@ def keys_section(run, versions)
     <section id="real-world">
     <h2>Real keys and tokens</h2>
     <p>#{token_text}</p>
-    <p>Each library that reads JWKs also loaded the key sets of all #{providers.size} identity providers below, and each key in them on its own. Keys for encryption, or for curves a library doesn't support, are expected to fail on their own. A whole set should still load.</p>
+    <p>Each library that reads JWKs also loaded the key sets of all #{providers.size} identity providers below, and each key in them on its own. Encryption keys, RSA keys shorter than 2048 bits, and curves a library doesn't support can fail on their own. A whole set should still load.</p>
     #{why('Implementations should ignore keys they do not understand instead of rejecting the whole set. A library that fails on one unusual key cannot verify any token from that provider.', 'jwk_set')}
     #{table(['Library', 'GitHub token', 'Key sets loaded', 'Keys loaded', 'Sets that failed'], rows)}
     #{details}

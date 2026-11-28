@@ -177,7 +177,7 @@ if keys || github
          end
   out << ''
   out << "Each library that reads JWKs also loaded the key sets of all #{providers.size} identity providers, and each key in them on its own. " \
-         'Keys for encryption, or for curves a library does not support, are expected to fail on their own. A whole set should still load.'
+         'Encryption keys, RSA keys shorter than 2048 bits, and curves a library does not support can fail on their own. A whole set should still load.'
   out << ''
   out << why('Implementations should ignore keys they do not understand instead of rejecting the whole set. A library that fails on ' \
              'one unusual key cannot verify any token from that provider.', 'jwk_set')

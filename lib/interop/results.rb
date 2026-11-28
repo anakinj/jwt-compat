@@ -242,6 +242,7 @@ module Interop
 
       def key_role(key)
         return 'encryption' if key['use'] == 'enc' || key['alg'].to_s.match?(ENCRYPTION_ALGORITHMS) || key['type'].to_s.match?(/X(25519|448)/)
+        return 'short' if (bits = key['type'].to_s[/\ARSA (\d+)\z/, 1]) && bits.to_i < 2048
 
         'signing'
       end
