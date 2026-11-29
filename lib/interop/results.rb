@@ -20,8 +20,15 @@ module Interop
       'rsa_size' => ['RFC 7518, section 3.3', 'https://www.rfc-editor.org/rfc/rfc7518#section-3.3'],
       'jwk_set' => ['RFC 7517, section 5', 'https://www.rfc-editor.org/rfc/rfc7517#section-5'],
       'jwk_alg' => ['RFC 7517, section 4.4', 'https://www.rfc-editor.org/rfc/rfc7517#section-4.4'],
-      'claims' => ['RFC 7519, section 7.2', 'https://www.rfc-editor.org/rfc/rfc7519#section-7.2']
+      'claims' => ['RFC 7519, section 7.2', 'https://www.rfc-editor.org/rfc/rfc7519#section-7.2'],
+      'exp' => ['RFC 7519, section 4.1.4', 'https://www.rfc-editor.org/rfc/rfc7519#section-4.1.4'],
+      'header_names' => ['RFC 7515, section 4', 'https://www.rfc-editor.org/rfc/rfc7515#section-4'],
+      'claim_names' => ['RFC 7519, section 4', 'https://www.rfc-editor.org/rfc/rfc7519#section-4']
     }.freeze
+
+    DUPLICATE_WHY = 'Names have to be unique, and a parser has to either reject a repeated name or use the last value. A library ' \
+                    'that uses the first value reads the token differently from one that uses the last, so two components can ' \
+                    'disagree about what a token says.'
 
     WHY = {
       'canonical' => ['compact', 'Every library has to accept a token written the way the RFC says.'],
@@ -43,7 +50,13 @@ module Interop
       'pss_salt_zero' => ['pss', 'The salt has to be as long as the hash. Libraries that accept other lengths accept signatures that ' \
                                  'stricter libraries reject.'],
       'pss_salt_max' => ['pss', 'The salt has to be as long as the hash. Libraries that accept other lengths accept signatures that ' \
-                                'stricter libraries reject.']
+                                'stricter libraries reject.'],
+      'expired' => ['exp', 'A token past its `exp` must not be accepted. A library that accepts it does not check `exp`, so the ' \
+                           'repeated `exp` tokens say nothing about how it handles repeated names.'],
+      'duplicate_alg_last_wrong' => ['header_names', DUPLICATE_WHY],
+      'duplicate_alg_first_wrong' => ['header_names', DUPLICATE_WHY],
+      'duplicate_exp_last_expired' => ['claim_names', DUPLICATE_WHY],
+      'duplicate_exp_first_expired' => ['claim_names', DUPLICATE_WHY]
     }.freeze
 
     VARIANTS = {
@@ -92,7 +105,32 @@ module Interop
       'pss_salt_max' => {
         'group' => 'edge', 'title' => 'PS256 longest salt', 'expected' => 'rejected',
         'description' => 'a PS256 signature with the longest possible salt'
+      },
+      'expired' => {
+        'group' => 'duplicates', 'title' => 'Expired `exp`', 'expected' => 'rejected',
+        'description' => 'an HS256 token whose `exp` is in the past'
+      },
+      'duplicate_alg_last_wrong' => {
+        'group' => 'duplicates', 'title' => 'Two `alg`, last wrong', 'expected' => 'rejected',
+        'description' => 'an HS256 token whose header has `"alg":"HS256"` and then `"alg":"HS384"`'
+      },
+      'duplicate_alg_first_wrong' => {
+        'group' => 'duplicates', 'title' => 'Two `alg`, first wrong', 'expected' => 'either',
+        'description' => 'the same with `"alg":"HS384"` first and `"alg":"HS256"` last'
+      },
+      'duplicate_exp_last_expired' => {
+        'group' => 'duplicates', 'title' => 'Two `exp`, last expired', 'expected' => 'rejected',
+        'description' => 'an HS256 token whose payload has a future `exp` and then an expired one'
+      },
+      'duplicate_exp_first_expired' => {
+        'group' => 'duplicates', 'title' => 'Two `exp`, first expired', 'expected' => 'either',
+        'description' => 'the same with the expired `exp` first'
       }
+    }.freeze
+
+    DUPLICATES = {
+      'header' => { 'last_wrong' => 'duplicate_alg_last_wrong', 'first_wrong' => 'duplicate_alg_first_wrong' },
+      'payload' => { 'last_wrong' => 'duplicate_exp_last_expired', 'first_wrong' => 'duplicate_exp_first_expired', 'control' => 'expired' }
     }.freeze
 
     class << self
@@ -125,6 +163,24 @@ module Interop
           'keys' => keys_summary(jwks, loaded),
           'github_token' => github_summary(github, loaded)
         }
+      end
+
+      def duplicate_handling(outcomes, cases_by_variant, part)
+        variants = DUPLICATES.fetch(part)
+        last_wrong = combined_status(outcomes, cases_by_variant[variants['last_wrong']])
+        first_wrong = combined_status(outcomes, cases_by_variant[variants['first_wrong']])
+        return 'unsupported' unless last_wrong && first_wrong
+        return 'unchecked' if variants['control'] && combined_status(outcomes, cases_by_variant[variants['control']]) == 'accepted'
+
+        { %w[rejected accepted] => 'last', %w[rejected rejected] => 'rejects',
+          %w[accepted rejected] => 'first' }.fetch([last_wrong, first_wrong], 'both')
+      end
+
+      def combined_status(outcomes, cases)
+        statuses = Array(cases).map { |item| outcomes.dig(item['id'], 'status') || 'missing' }
+        return nil if statuses.empty? || statuses.any? { |status| %w[missing unsupported].include?(status) }
+
+        statuses.all?('accepted') ? 'accepted' : 'rejected'
       end
 
       def why(variant)

@@ -103,7 +103,10 @@ end
 def run_library(library, mode, work, input)
   supported = library.fetch(:algorithms)
   entry = { name: library.fetch(:name), version: Gem.loaded_specs.fetch(library.fetch(:gem)).version.to_s }
-  entry[:version] += " (jwt-eddsa #{Gem.loaded_specs.fetch('jwt-eddsa').version})" if library.fetch(:name) == 'jwt'
+  extras = []
+  extras << "jwt-eddsa #{Gem.loaded_specs.fetch('jwt-eddsa').version}" if library.fetch(:name) == 'jwt'
+  extras << "json #{JSON::VERSION}" if %w[jwt json-jwt].include?(library.fetch(:name))
+  entry[:version] += " (#{extras.join(', ')})" unless extras.empty?
   case mode
   when 'produce'
     entry[:tokens] = {}

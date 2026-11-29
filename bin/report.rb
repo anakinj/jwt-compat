@@ -131,6 +131,29 @@ out << ''
   out << ''
 end
 
+duplicate_variants = variants.select { |_, variant| variant['group'] == 'duplicates' }
+unless duplicate_variants.empty?
+  words = { 'rejects' => '❌ rejects', 'last' => '✅ last value', 'first' => '⚠️ first value', 'both' => '⚠️ accepts both',
+            'unchecked' => '– no `exp` check', 'unsupported' => '–' }
+  out << '## Repeated names'
+  out << ''
+  out << 'Each library tried HS256 tokens that repeat a header parameter or a claim. One copy is valid and the other is wrong, so the result shows which copy the library used.'
+  out << ''
+  header_label, header_url = Interop::Results::RFC.fetch('header_names')
+  claim_label, claim_url = Interop::Results::RFC.fetch('claim_names')
+  out << "> **Why:** #{Interop::Results::DUPLICATE_WHY} [#{header_label}](#{header_url}), [#{claim_label}](#{claim_url})"
+  out << ''
+  duplicate_variants.each { |_, variant| out << "- **#{variant['title']}:** #{variant['description']}." }
+  out << ''
+  out << '| Library | Header: two `alg` | Payload: two `exp` |'
+  out << '| --- | --- | --- |'
+  results.fetch('verified').each do |id, outcomes|
+    cells = %w[header payload].map { |part| words.fetch(Interop::Results.duplicate_handling(outcomes, cases_by_variant, part)) }
+    out << "| #{library(id)} | #{cells.join(' | ')} |"
+  end
+  out << ''
+end
+
 out << '## Tokens from other libraries'
 out << ''
 out << 'Each library tried to verify a sample of the tokens created by the libraries above, for the algorithms it supports.'

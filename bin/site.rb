@@ -126,6 +126,52 @@ def variant_cell(outcomes, cases, expected)
   td(text, status == expected ? 'good' : 'warn', title: details.join("\n"))
 end
 
+DUPLICATE_CELLS = {
+  'rejects' => ['❌ rejects', 'good', 'Rejects tokens that repeat a name'],
+  'last' => ['✅ last value', 'good', 'Uses the last value, as the RFC allows'],
+  'first' => ['⚠️ first value', 'warn', 'Uses the first value, which the RFC does not allow'],
+  'both' => ['⚠️ accepts both', 'warn', 'Accepts the token whichever copy is wrong'],
+  'unchecked' => ['– no `exp` check', 'na', 'Accepts the expired token, so it does not check `exp`'],
+  'unsupported' => ['–', 'na', 'Not supported']
+}.freeze
+
+def duplicate_cell(outcomes, cases_by_variant, variants, part)
+  handling = Interop::Results.duplicate_handling(outcomes, cases_by_variant, part)
+  text, css, summary = DUPLICATE_CELLS.fetch(handling)
+  details = [summary] + Interop::Results::DUPLICATES.fetch(part).values.flat_map do |variant|
+    cases_by_variant.fetch(variant, []).map do |item|
+      outcome = outcomes[item['id']] || { 'status' => 'missing' }
+      "#{variants.dig(variant, 'title').delete('`')}: #{outcome['status']}#{outcome['error'] ? " (#{outcome['error']})" : ''}"
+    end
+  end
+  td(inline(text), css, title: details.join("\n"), html: true)
+end
+
+def duplicates_section(run, variants, cases_by_variant, versions)
+  group_variants = variants.select { |_, variant| variant['group'] == 'duplicates' }
+  legend = group_variants.map do |key, variant|
+    definition = variant['why'] ? variant : variant.merge(Interop::Results.why(key))
+    note = definition['why'] == Interop::Results::DUPLICATE_WHY ? '' : " #{reference(definition)}"
+    "<dt>#{inline(variant['title'])}</dt><dd>#{inline(variant['description'])}.#{note}</dd>"
+  end.join
+  rows = run.fetch('verified').map do |id, outcomes|
+    [library_cell(id, versions[id]),
+     duplicate_cell(outcomes, cases_by_variant, variants, 'header'),
+     duplicate_cell(outcomes, cases_by_variant, variants, 'payload')]
+  end
+  header_label, header_url = Interop::Results::RFC.fetch('header_names')
+  claim_label, claim_url = Interop::Results::RFC.fetch('claim_names')
+  <<~HTML
+    <section id="duplicates">
+    <h2>Repeated names</h2>
+    <p>Each library tried HS256 tokens that repeat a header parameter or a claim. One copy is valid and the other is wrong, so the result shows which copy the library used.</p>
+    <p class="why"><strong>Why:</strong> #{inline(Interop::Results::DUPLICATE_WHY)} <a href="#{h(header_url)}">#{h(header_label)}</a>, <a href="#{h(claim_url)}">#{h(claim_label)}</a></p>
+    <dl class="variants">#{legend}</dl>
+    #{table(['Library', inline('Header: two `alg`'), inline('Payload: two `exp`')], rows)}
+    </section>
+  HTML
+end
+
 def changes_section(changes, previous, root)
   return '<section id="changes"><h2>Changes</h2><p>This is the first recorded run.</p></section>' unless changes
 
@@ -305,6 +351,8 @@ def run_page(run, previous, changes, root)
     headers = ['Library'] + group_variants.map { |_, variant| inline(variant['title']) }
     sections << "<section id=\"#{anchor}\"><h2>#{h(title)}</h2><p>#{h(intro)}</p><dl class=\"variants\">#{legend}</dl>#{table(headers, rows)}</section>"
   end
+
+  sections << duplicates_section(run, variants, cases_by_variant, versions) if variants.any? { |_, variant| variant['group'] == 'duplicates' }
 
   rows = run.fetch('cross').map do |id, summary|
     failed_for = summary['failures'].map { |failure| "#{failure['producer']} #{failure['alg']}" }.uniq

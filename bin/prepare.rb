@@ -123,6 +123,17 @@ def build(alg, payload, encoding: :url, header: {}, signature: nil, pss_salt: :d
   [encoded_header, encoded_payload, encode.call(raw_signature)]
 end
 
+def build_json(alg, header_json, payload_json)
+  signing_input = "#{b64url(header_json)}.#{b64url(payload_json)}"
+  [*signing_input.split('.'), b64url(sign(alg, signing_input))]
+end
+
+def repeat_member(json, name, value)
+  "#{json.delete_suffix('}')},#{JSON.generate(name)}:#{JSON.generate(value)}}"
+end
+
+EXPIRED = 1_700_003_600
+
 def high_s(input)
   key, = EC_KEYS.fetch('p256')
   r, s = OpenSSL::ASN1.decode(key.sign('SHA256', input)).value.map { |integer| integer.value.to_i }
@@ -159,7 +170,21 @@ VARIANTS = [
     build(alg, payload, signature: ->(input) { EC_KEYS.fetch('p256').first.sign('SHA256', input) })
   }, ->(_) { true }],
   ['pss_salt_zero', %w[PS256], ->(alg, payload) { build(alg, payload, pss_salt: 0) }, ->(_) { true }],
-  ['pss_salt_max', %w[PS256], ->(alg, payload) { build(alg, payload, pss_salt: :max) }, ->(_) { true }]
+  ['pss_salt_max', %w[PS256], ->(alg, payload) { build(alg, payload, pss_salt: :max) }, ->(_) { true }],
+  ['expired', %w[HS256], ->(alg, payload) { build(alg, payload.merge('exp' => EXPIRED)) }, ->(_) { true }],
+  ['duplicate_alg_last_wrong', %w[HS256], lambda { |alg, payload|
+    build_json(alg, repeat_member(JSON.generate('alg' => alg, 'typ' => 'JWT'), 'alg', 'HS384'), JSON.generate(payload))
+  }, ->(_) { true }],
+  ['duplicate_alg_first_wrong', %w[HS256], lambda { |alg, payload|
+    build_json(alg, repeat_member(JSON.generate('alg' => 'HS384', 'typ' => 'JWT'), 'alg', alg), JSON.generate(payload))
+  }, ->(_) { true }],
+  ['duplicate_exp_last_expired', %w[HS256], lambda { |alg, payload|
+    build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT'), repeat_member(JSON.generate(payload), 'exp', EXPIRED))
+  }, ->(_) { true }],
+  ['duplicate_exp_first_expired', %w[HS256], lambda { |alg, payload|
+    build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT'),
+               repeat_member(JSON.generate(payload.merge('exp' => EXPIRED)), 'exp', payload.fetch('exp')))
+  }, ->(_) { true }]
 ].freeze
 
 CLAIMS = { 'sub' => 'interop', 'iat' => 1_700_000_000, 'exp' => 4_102_444_800 }.freeze
