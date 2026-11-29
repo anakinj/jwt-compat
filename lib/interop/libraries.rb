@@ -32,7 +32,6 @@ module Interop
     },
     'node/fast-jwt' => { 'url' => 'https://github.com/nearform/fast-jwt', 'registry' => 'npm', 'package' => 'fast-jwt' },
     'node/jose' => { 'url' => 'https://github.com/panva/jose', 'registry' => 'npm', 'package' => 'jose' },
-    'node/jsrsasign' => { 'url' => 'https://github.com/kjur/jsrsasign', 'registry' => 'npm', 'package' => 'jsrsasign' },
     'node/jsonwebtoken' => { 'url' => 'https://github.com/auth0/node-jsonwebtoken', 'registry' => 'npm', 'package' => 'jsonwebtoken' },
     'php/firebase/php-jwt' => { 'url' => 'https://github.com/firebase/php-jwt', 'registry' => 'packagist', 'package' => 'firebase/php-jwt' },
     'php/lcobucci/jwt' => { 'url' => 'https://github.com/lcobucci/jwt', 'registry' => 'packagist', 'package' => 'lcobucci/jwt' },
