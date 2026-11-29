@@ -172,6 +172,49 @@ def duplicates_section(run, variants, cases_by_variant, versions)
   HTML
 end
 
+NESTED_CELLS = {
+  'verifies' => ['✅ verifies both layers', 'good', 'Unwraps the nested token and verifies the inner token too'],
+  'rejects' => ['❌ not supported', 'good', 'Rejects nested tokens in a normal decode call'],
+  'skips_signature' => ['⚠️ skips inner signature', 'bad', 'Unwraps the nested token without checking the inner signature'],
+  'unsigned_inner' => ['⚠️ unsigned inner token', 'warn', 'Accepts an inner token with `"alg":"none"`'],
+  'opaque' => ['⚠️ any payload', 'warn', 'Accepts a payload that is not JSON, so it hands back the inner token as a string'],
+  'unsupported' => ['–', 'na', 'Not supported']
+}.freeze
+
+def nested_cell(outcomes, cases_by_variant, variants)
+  text, css, summary = NESTED_CELLS.fetch(Interop::Results.nested_handling(outcomes, cases_by_variant))
+  details = [summary] + %w[nested nested_bad_inner nested_inner_none].flat_map do |variant|
+    cases_by_variant.fetch(variant, []).map do |item|
+      outcome = outcomes[item['id']] || { 'status' => 'missing' }
+      "#{variants.dig(variant, 'title')}: #{outcome['status']}#{outcome['error'] ? " (#{outcome['error']})" : ''}"
+    end
+  end
+  td(inline(text), css, title: details.join("\n"), html: true)
+end
+
+def nested_section(run, variants, cases_by_variant, versions)
+  group_variants = variants.select { |_, variant| variant['group'] == 'nested' }
+  legend = group_variants.map do |key, variant|
+    definition = variant['why'] ? variant : variant.merge(Interop::Results.why(key))
+    note = definition['why'] == Interop::Results::NESTED_WHY ? '' : " #{reference(definition)}"
+    "<dt>#{inline(variant['title'])}</dt><dd>#{inline(variant['description'])}.#{note}</dd>"
+  end.join
+  rows = run.fetch('verified').map do |id, outcomes|
+    [library_cell(id, versions[id]),
+     nested_cell(outcomes, cases_by_variant, variants),
+     variant_cell(outcomes, cases_by_variant.fetch('opaque_payload', []), 'rejected')]
+  end
+  <<~HTML
+    <section id="nested">
+    <h2>Nested tokens</h2>
+    <p>Each library tried, with its normal decode call, HS256 tokens that carry another HS256 token as their payload.</p>
+    #{why(Interop::Results::NESTED_WHY, 'nested')}
+    <dl class="variants">#{legend}</dl>
+    #{table(['Library', 'Nested token', 'Payload not JSON'], rows)}
+    </section>
+  HTML
+end
+
 def changes_section(changes, previous, root)
   return '<section id="changes"><h2>Changes</h2><p>This is the first recorded run.</p></section>' unless changes
 
@@ -353,6 +396,7 @@ def run_page(run, previous, changes, root)
   end
 
   sections << duplicates_section(run, variants, cases_by_variant, versions) if variants.any? { |_, variant| variant['group'] == 'duplicates' }
+  sections << nested_section(run, variants, cases_by_variant, versions) if variants.any? { |_, variant| variant['group'] == 'nested' }
 
   rows = run.fetch('cross').map do |id, summary|
     failed_for = summary['failures'].map { |failure| "#{failure['producer']} #{failure['alg']}" }.uniq

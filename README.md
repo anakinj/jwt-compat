@@ -19,9 +19,11 @@ Checks how JWT libraries in different languages handle each other's tokens, and 
    - a PS256 token with an empty salt, and one with the longest possible salt.
 
    Every hand-built token carries a valid signature over its parts exactly as written.
-5. **JWKS from identity providers.** For the public keys of well-known providers, the report lists the key types and sizes, the `alg` and `use` values, certificates and thumbprints, and members outside the RFCs. Values that should be base64url are checked for padding and the standard alphabet.
-6. **Loading those keys.** Every library that reads JWKs loads each provider's key set, and each key in it on its own. RFC 7517 says a library should skip keys it doesn't understand, so one unusual key shouldn't stop the whole set from loading.
-7. **A real token.** A separate job gets a GitHub Actions OIDC token, and every library verifies it against the JWKS GitHub publishes. Only that job has `id-token: write`, so the freshly installed libraries never run with permission to request tokens.
+5. **Repeated names.** Every library tries HS256 tokens that repeat `alg` in the header or `exp` in the payload, with one copy valid and the other wrong. RFC 7515 and RFC 7519 allow rejecting the token or using the last value, and the report shows which one each library does, or whether it uses the first value. An expired token shows which libraries check `exp` at all.
+6. **Nested tokens.** Every library tries, with its normal decode call, an HS256 token with `cty: JWT` whose payload is another HS256 token, one whose inner token has a wrong signature, and one whose inner token is unsigned. A token whose payload isn't JSON shows which libraries hand back any payload as it is.
+7. **JWKS from identity providers.** For the public keys of well-known providers, the report lists the key types and sizes, the `alg` and `use` values, certificates and thumbprints, and members outside the RFCs. Values that should be base64url are checked for padding and the standard alphabet.
+8. **Loading those keys.** Every library that reads JWKs loads each provider's key set, and each key in it on its own. RFC 7517 says a library should skip keys it doesn't understand, so one unusual key shouldn't stop the whole set from loading.
+9. **A real token.** A separate job gets a GitHub Actions OIDC token, and every library verifies it against the JWKS GitHub publishes. Only that job has `id-token: write`, so the freshly installed libraries never run with permission to request tokens.
 
 The report explains why each check matters, with a link to the RFC section behind it, and shows when each installed library version was released.
 

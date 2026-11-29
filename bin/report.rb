@@ -154,6 +154,27 @@ unless duplicate_variants.empty?
   out << ''
 end
 
+nested_variants = variants.select { |_, variant| variant['group'] == 'nested' }
+unless nested_variants.empty?
+  words = { 'verifies' => '✅ verifies both layers', 'rejects' => '❌ not supported', 'skips_signature' => '⚠️ skips inner signature',
+            'unsigned_inner' => '⚠️ unsigned inner token', 'opaque' => '⚠️ any payload', 'unsupported' => '–' }
+  out << '## Nested tokens'
+  out << ''
+  out << 'Each library tried, with its normal decode call, HS256 tokens that carry another HS256 token as their payload.'
+  out << ''
+  out << why(Interop::Results::NESTED_WHY, 'nested')
+  out << ''
+  nested_variants.each { |_, variant| out << "- **#{variant['title']}:** #{variant['description']}." }
+  out << ''
+  out << '| Library | Nested token | Payload not JSON |'
+  out << '| --- | --- | --- |'
+  results.fetch('verified').each do |id, outcomes|
+    handling = words.fetch(Interop::Results.nested_handling(outcomes, cases_by_variant))
+    out << "| #{library(id)} | #{handling} | #{outcome(outcomes, cases_by_variant.fetch('opaque_payload', []))} |"
+  end
+  out << ''
+end
+
 out << '## Tokens from other libraries'
 out << ''
 out << 'Each library tried to verify a sample of the tokens created by the libraries above, for the algorithms it supports.'

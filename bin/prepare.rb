@@ -134,6 +134,20 @@ end
 
 EXPIRED = 1_700_003_600
 
+def nested(alg, inner)
+  build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT', 'cty' => 'JWT'), inner)
+end
+
+def inner_token(payload, secret: HMAC_SECRET)
+  header = b64url(JSON.generate('alg' => 'HS256', 'typ' => 'JWT'))
+  body = b64url(JSON.generate(payload))
+  "#{header}.#{body}.#{b64url(OpenSSL::HMAC.digest('SHA256', secret, "#{header}.#{body}"))}"
+end
+
+def unsigned_inner_token(payload)
+  "#{b64url(JSON.generate('alg' => 'none', 'typ' => 'JWT'))}.#{b64url(JSON.generate(payload))}."
+end
+
 def high_s(input)
   key, = EC_KEYS.fetch('p256')
   r, s = OpenSSL::ASN1.decode(key.sign('SHA256', input)).value.map { |integer| integer.value.to_i }
@@ -184,7 +198,11 @@ VARIANTS = [
   ['duplicate_exp_first_expired', %w[HS256], lambda { |alg, payload|
     build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT'),
                repeat_member(JSON.generate(payload.merge('exp' => EXPIRED)), 'exp', payload.fetch('exp')))
-  }, ->(_) { true }]
+  }, ->(_) { true }],
+  ['opaque_payload', %w[HS256], ->(alg, _payload) { build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT'), 'interop') }, ->(_) { true }],
+  ['nested', %w[HS256], ->(alg, payload) { nested(alg, inner_token(payload)) }, ->(_) { true }],
+  ['nested_bad_inner', %w[HS256], ->(alg, payload) { nested(alg, inner_token(payload, secret: 'not-the-secret')) }, ->(_) { true }],
+  ['nested_inner_none', %w[HS256], ->(alg, payload) { nested(alg, unsigned_inner_token(payload)) }, ->(_) { true }]
 ].freeze
 
 CLAIMS = { 'sub' => 'interop', 'iat' => 1_700_000_000, 'exp' => 4_102_444_800 }.freeze

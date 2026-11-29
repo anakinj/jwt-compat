@@ -23,8 +23,14 @@ module Interop
       'claims' => ['RFC 7519, section 7.2', 'https://www.rfc-editor.org/rfc/rfc7519#section-7.2'],
       'exp' => ['RFC 7519, section 4.1.4', 'https://www.rfc-editor.org/rfc/rfc7519#section-4.1.4'],
       'header_names' => ['RFC 7515, section 4', 'https://www.rfc-editor.org/rfc/rfc7515#section-4'],
-      'claim_names' => ['RFC 7519, section 4', 'https://www.rfc-editor.org/rfc/rfc7519#section-4']
+      'claim_names' => ['RFC 7519, section 4', 'https://www.rfc-editor.org/rfc/rfc7519#section-4'],
+      'nested' => ['RFC 7519, section 5.2', 'https://www.rfc-editor.org/rfc/rfc7519#section-5.2']
     }.freeze
+
+    NESTED_WHY = 'A token whose `cty` is `JWT` carries another JWT as its payload, and each layer is validated as a JWT of its ' \
+                 'own. A library can unwrap it and check the inner token too, or reject it because it does not support ' \
+                 'nesting. Unwrapping it without checking the inner layer hands the application claims whose own ' \
+                 'signature nobody checked.'
 
     DUPLICATE_WHY = 'Names have to be unique, and a parser has to either reject a repeated name or use the last value. A library ' \
                     'that uses the first value reads the token differently from one that uses the last, so two components can ' \
@@ -56,7 +62,13 @@ module Interop
       'duplicate_alg_last_wrong' => ['header_names', DUPLICATE_WHY],
       'duplicate_alg_first_wrong' => ['header_names', DUPLICATE_WHY],
       'duplicate_exp_last_expired' => ['claim_names', DUPLICATE_WHY],
-      'duplicate_exp_first_expired' => ['claim_names', DUPLICATE_WHY]
+      'duplicate_exp_first_expired' => ['claim_names', DUPLICATE_WHY],
+      'opaque_payload' => ['claims', 'The payload of a JWT has to be a JSON object. A library that accepts any payload hands back ' \
+                                     'whatever was signed, so its nested token results only show that it returned the inner ' \
+                                     'token as a string.'],
+      'nested' => ['nested', NESTED_WHY],
+      'nested_bad_inner' => ['nested', NESTED_WHY],
+      'nested_inner_none' => ['nested', NESTED_WHY]
     }.freeze
 
     VARIANTS = {
@@ -125,6 +137,22 @@ module Interop
       'duplicate_exp_first_expired' => {
         'group' => 'duplicates', 'title' => 'Two `exp`, first expired', 'expected' => 'either',
         'description' => 'the same with the expired `exp` first'
+      },
+      'opaque_payload' => {
+        'group' => 'nested', 'title' => 'Payload not JSON', 'expected' => 'rejected',
+        'description' => 'an HS256 token whose payload is the text `interop` instead of a JSON object'
+      },
+      'nested' => {
+        'group' => 'nested', 'title' => 'Nested token', 'expected' => 'either',
+        'description' => 'an HS256 token with `"cty":"JWT"` whose payload is a valid HS256 token signed with the same secret'
+      },
+      'nested_bad_inner' => {
+        'group' => 'nested', 'title' => 'Bad inner signature', 'expected' => 'rejected',
+        'description' => 'the same, but the inner token is signed with another secret'
+      },
+      'nested_inner_none' => {
+        'group' => 'nested', 'title' => 'Unsigned inner token', 'expected' => 'rejected',
+        'description' => 'the same, but the inner token has `"alg":"none"` and no signature'
       }
     }.freeze
 
@@ -174,6 +202,19 @@ module Interop
 
         { %w[rejected accepted] => 'last', %w[rejected rejected] => 'rejects',
           %w[accepted rejected] => 'first' }.fetch([last_wrong, first_wrong], 'both')
+      end
+
+      def nested_handling(outcomes, cases_by_variant)
+        nested, bad_inner, inner_none = %w[nested nested_bad_inner nested_inner_none].map do |variant|
+          combined_status(outcomes, cases_by_variant[variant])
+        end
+        return 'unsupported' unless nested && bad_inner && inner_none
+        return 'opaque' if combined_status(outcomes, cases_by_variant['opaque_payload']) == 'accepted'
+        return 'rejects' if [nested, bad_inner, inner_none].all?('rejected')
+        return 'skips_signature' if bad_inner == 'accepted'
+        return 'unsigned_inner' if inner_none == 'accepted'
+
+        'verifies'
       end
 
       def combined_status(outcomes, cases)
