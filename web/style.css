@@ -1,59 +1,87 @@
+/* The three parts of a token, as JWT debuggers colour them, are the accent colours. */
 :root {
-  --bg: #ffffff;
-  --fg: #1f2328;
-  --muted: #59636e;
-  --border: #d1d9e0;
-  --surface: #f6f8fa;
-  --link: #0969da;
-  --good-bg: #dafbe1;
-  --good-fg: #116329;
-  --warn-bg: #fff1c2;
-  --warn-fg: #7a4a00;
-  --bad-bg: #ffebe9;
-  --bad-fg: #a40e26;
-  --na-fg: #8c959f;
-  --changed-bg: #ddf4ff;
-  --changed-fg: #0a3069;
+  --header: #e0662c;
+  --payload: #8b65f0;
+  --signature: #14904d;
+
+  --bg: #f5f5f5;
+  --fg: #191919;
+  --muted: #666666;
+  --faint: #a3a3a3;
+  --frame: #ededed;
+  --frame-border: #e3e3e3;
+  --panel: #ffffff;
+  --border: #ebebeb;
+  --surface: #f7f7f7;
+  --track: #e8e8e8;
+  --pill: #ffffff;
+  --pill-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.03);
+  --good-bg: #e8f6ee;
+  --good-fg: #0d6a38;
+  --warn-bg: #fdf0e1;
+  --warn-fg: #8c4507;
+  --bad-bg: #fdeceb;
+  --bad-fg: #b3261e;
+  --changed-bg: #f0ebfe;
+  --changed-fg: #5a3dc2;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0d1117;
-    --fg: #e6edf3;
-    --muted: #9198a1;
-    --border: #3d444d;
-    --surface: #151b23;
-    --link: #4493f8;
-    --good-bg: #12261e;
-    --good-fg: #56d364;
-    --warn-bg: #2b2111;
-    --warn-fg: #e3b341;
-    --bad-bg: #2d1214;
-    --bad-fg: #ff7b72;
-    --na-fg: #656c76;
-    --changed-bg: #0c2d4b;
-    --changed-fg: #79c0ff;
+    --header: #ef7d45;
+    --payload: #a58bff;
+    --signature: #7fca84;
+
+    --bg: #111111;
+    --fg: #f5f5f5;
+    --muted: #a3a3a3;
+    --faint: #5e5e5e;
+    --frame: #1b1b1b;
+    --frame-border: #282828;
+    --panel: #141414;
+    --border: #262626;
+    --surface: #1c1c1c;
+    --track: #1f1f1f;
+    --pill: #333333;
+    --pill-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --good-bg: #0f2418;
+    --good-fg: #74d394;
+    --warn-bg: #2a1c0c;
+    --warn-fg: #f0a463;
+    --bad-bg: #2c1213;
+    --bad-fg: #ff8b82;
+    --changed-bg: #211a3b;
+    --changed-fg: #bca8ff;
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #0d1117;
-  --fg: #e6edf3;
-  --muted: #9198a1;
-  --border: #3d444d;
-  --surface: #151b23;
-  --link: #4493f8;
-  --good-bg: #12261e;
-  --good-fg: #56d364;
-  --warn-bg: #2b2111;
-  --warn-fg: #e3b341;
-  --bad-bg: #2d1214;
-  --bad-fg: #ff7b72;
-  --na-fg: #656c76;
-  --changed-bg: #0c2d4b;
-  --changed-fg: #79c0ff;
+  --header: #ef7d45;
+  --payload: #a58bff;
+  --signature: #7fca84;
+
+  --bg: #111111;
+  --fg: #f5f5f5;
+  --muted: #a3a3a3;
+  --faint: #5e5e5e;
+  --frame: #1b1b1b;
+  --frame-border: #282828;
+  --panel: #141414;
+  --border: #262626;
+  --surface: #1c1c1c;
+  --track: #1f1f1f;
+  --pill: #333333;
+  --pill-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --good-bg: #0f2418;
+  --good-fg: #74d394;
+  --warn-bg: #2a1c0c;
+  --warn-fg: #f0a463;
+  --bad-bg: #2c1213;
+  --bad-fg: #ff8b82;
+  --changed-bg: #211a3b;
+  --changed-fg: #bca8ff;
   color-scheme: dark;
 }
 
@@ -65,24 +93,36 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  font: 15px/1.6 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A thin bar in the colours of a token's header, payload and signature. */
+body::before {
+  content: "";
+  display: block;
+  height: 3px;
+  background: linear-gradient(90deg, var(--header) 0 33.3%, var(--payload) 33.3% 66.6%, var(--signature) 66.6%);
 }
 
 a {
-  color: var(--link);
-  text-decoration: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 2px;
 }
 
 a:hover {
-  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 
 code {
-  font: 0.9em ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font: 0.86em/1 "Roboto Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0 0.3em;
+  border-radius: 6px;
+  padding: 0.15em 0.4em;
 }
 
 header.site,
@@ -99,67 +139,234 @@ header.site {
   align-items: center;
   justify-content: space-between;
   gap: 8px 24px;
-  padding-top: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
+  padding-top: 14px;
+  padding-bottom: 14px;
 }
 
 header.site .brand {
-  color: var(--fg);
-  font-weight: 600;
-  font-size: 1.1em;
+  font: 500 1.1em "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+
+.brand .header {
+  color: var(--header);
+}
+
+.brand .payload {
+  color: var(--payload);
+}
+
+.brand .signature {
+  color: var(--signature);
+}
+
+.brand .dot {
+  color: var(--faint);
 }
 
 header.site nav {
   display: flex;
-  gap: 16px;
+  gap: 4px;
+}
+
+header.site nav a {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.95em;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+
+header.site nav a:hover {
+  color: var(--fg);
+}
+
+header.site nav a[aria-current] {
+  color: var(--fg);
+  background: var(--track);
 }
 
 footer.site {
   color: var(--muted);
-  font-size: 0.9em;
-  padding-top: 24px;
-  padding-bottom: 32px;
-  border-top: 1px solid var(--border);
-  margin-top: 48px;
+  font-size: 0.88em;
+  padding-top: 8px;
+  padding-bottom: 40px;
+  margin-top: 40px;
 }
 
 h1 {
-  font-size: 1.8em;
-  margin: 32px 0 8px;
+  font-size: clamp(1.9em, 4vw, 2.6em);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  margin: 40px 0 10px;
 }
 
 h2 {
-  font-size: 1.35em;
-  margin: 40px 0 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
+  font-size: 1em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
 }
 
 h3 {
-  font-size: 1.05em;
-  margin: 20px 0 6px;
+  font-size: 0.95em;
+  font-weight: 600;
+  margin: 24px 0 8px;
 }
 
-section > p {
-  max-width: 80ch;
+.intro {
+  max-width: 82ch;
+}
+
+.intro p {
+  margin: 8px 0;
 }
 
 .meta {
   color: var(--muted);
 }
 
+.meta a {
+  color: var(--muted);
+}
+
+.legend {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+
 .legend span {
-  border-radius: 4px;
-  padding: 0 0.35em;
+  border-radius: 999px;
+  padding: 0.1em 0.55em;
+}
+
+.why {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+
+p.why {
+  border-left: 2px solid var(--payload);
+  padding-left: 12px;
+}
+
+/* Tabs: a pill track that stays at the top while a long table scrolls by. */
+nav.tabs {
+  position: sticky;
+  top: 10px;
+  z-index: 5;
+  margin: 28px 0 16px;
+}
+
+.tabs-track {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px;
+  background: var(--track);
+  border: 1px solid var(--frame-border);
+  border-radius: 999px;
+  box-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.25);
+}
+
+.tabs-track::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs-track a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.9em;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tabs-track a:hover {
+  color: var(--fg);
+}
+
+.tabs-track a.active {
+  color: var(--fg);
+  background: var(--pill);
+  box-shadow: var(--pill-shadow);
+}
+
+.tabs-track a:focus-visible {
+  outline: 2px solid var(--payload);
+  outline-offset: -2px;
+}
+
+.badge {
+  min-width: 1.6em;
+  padding: 0 0.45em;
+  border-radius: 999px;
+  background: var(--payload);
+  color: #ffffff;
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* Each section is a frame with a title strip around a lighter panel. */
+.panel {
+  background: var(--frame);
+  border: 1px solid var(--frame-border);
+  border-radius: 16px;
+  padding: 4px;
+  margin: 0 0 20px;
+  scroll-margin-top: 72px;
+}
+
+.js .panel:not(.active) {
+  display: none;
+}
+
+.panel > h2 {
+  padding: 8px 14px 10px;
+}
+
+.panel-body {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.panel-body > :first-child {
+  margin-top: 0;
+}
+
+.panel-body > :last-child {
+  margin-bottom: 0;
+}
+
+.panel-body > p {
+  max-width: 82ch;
 }
 
 dl.variants {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 4px 16px;
-  max-width: 100ch;
-  margin: 12px 0 16px;
+  gap: 6px 20px;
+  max-width: 110ch;
+  margin: 16px 0 20px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border-radius: 10px;
 }
 
 dl.variants dt {
@@ -171,51 +378,36 @@ dl.variants dd {
   color: var(--muted);
 }
 
-.why {
-  color: var(--muted);
-  font-size: 0.92em;
-}
-
 dl.variants .why {
   display: block;
   margin-top: 2px;
 }
 
-section details {
-  margin: 12px 0;
+.panel details {
+  margin: 16px 0 0;
 }
 
-section details summary {
+.panel details summary {
   cursor: pointer;
   font-weight: 600;
   margin-bottom: 8px;
 }
 
-@media (max-width: 640px) {
-  dl.variants {
-    grid-template-columns: 1fr;
-  }
-
-  dl.variants dd {
-    margin-bottom: 8px;
-  }
-}
-
 .table {
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 0.92em;
+  font-size: 0.9em;
 }
 
 th,
 td {
-  padding: 6px 10px;
+  padding: 7px 12px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
@@ -229,16 +421,28 @@ tbody tr:last-child td {
 
 thead th {
   background: var(--surface);
+  color: var(--muted);
+  font-size: 0.92em;
   font-weight: 600;
-  position: sticky;
-  top: 0;
+}
+
+tbody tr:hover > * {
+  box-shadow: inset 0 0 0 999px rgba(127, 127, 127, 0.05);
 }
 
 tbody th {
   font-weight: 500;
   position: sticky;
   left: 0;
-  background: var(--bg);
+  background: var(--panel);
+}
+
+tbody th a {
+  text-decoration: none;
+}
+
+tbody th a:hover {
+  text-decoration: underline;
 }
 
 th .version {
@@ -246,6 +450,7 @@ th .version {
   color: var(--muted);
   font-size: 0.85em;
   font-weight: 400;
+  font-family: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 td[title] {
@@ -268,7 +473,7 @@ td[title] {
 }
 
 .na {
-  color: var(--na-fg);
+  color: var(--faint);
 }
 
 .changed {
@@ -280,4 +485,33 @@ td.warn,
 td.bad {
   white-space: normal;
   min-width: 10ch;
+}
+
+@media (max-width: 640px) {
+  h1 {
+    margin-top: 24px;
+  }
+
+  .panel-body {
+    padding: 14px;
+  }
+
+  dl.variants {
+    grid-template-columns: 1fr;
+  }
+
+  dl.variants dd {
+    margin-bottom: 8px;
+  }
+}
+
+@media print {
+  body::before,
+  nav.tabs {
+    display: none;
+  }
+
+  .js .panel:not(.active) {
+    display: block;
+  }
 }

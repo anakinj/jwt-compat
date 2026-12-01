@@ -63,7 +63,12 @@ def word(status)
   STATUS_WORDS.fetch(status.to_s, status.to_s)
 end
 
-def layout(title:, root:, body:)
+TABS_SCRIPT = File.read(File.join(__dir__, '..', 'web', 'tabs.js'))
+
+def layout(title:, root:, body:, current: nil)
+  links = { 'latest' => ['Latest', "#{root}index.html"], 'history' => ['History', "#{root}history.html"] }.map do |key, (label, href)|
+    "<a href=\"#{href}\"#{key == current ? ' aria-current="page"' : ''}>#{label}</a>"
+  end
   <<~HTML
     <!doctype html>
     <html lang="en">
@@ -72,12 +77,16 @@ def layout(title:, root:, body:)
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>#{h(title)}</title>
     <meta name="description" content="How JWT libraries in different languages handle each other's tokens and tokens that bend the RFCs.">
+    <script>document.documentElement.classList.add('js')</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
     <link rel="stylesheet" href="#{root}style.css">
     </head>
     <body>
     <header class="site">
-    <a class="brand" href="#{root}index.html">JWT interop</a>
-    <nav><a href="#{root}index.html">Latest</a><a href="#{root}history.html">History</a><a href="https://github.com/#{REPOSITORY}">Source</a></nav>
+    <a class="brand" href="#{root}index.html" aria-label="JWT interop"><span class="part header">jwt</span><span class="dot">.</span><span class="part payload">inter</span><span class="dot">.</span><span class="part signature">op</span></a>
+    <nav>#{links.join}<a href="https://github.com/#{REPOSITORY}">Source</a></nav>
     </header>
     <main>
     #{body}
@@ -85,8 +94,41 @@ def layout(title:, root:, body:)
     <footer class="site">
     <p>Generated from the <a href="https://github.com/#{REPOSITORY}/actions/workflows/interop.yml">Interop workflow</a>. Every run installs the latest release of each library.</p>
     </footer>
+    <script>
+    #{TABS_SCRIPT.strip}
+    </script>
     </body>
     </html>
+  HTML
+end
+
+Panel = Struct.new(:id, :tab, :title, :body, :badge, keyword_init: true)
+
+def panel(id, tab, title, body, badge: nil)
+  Panel.new(id: id, tab: tab, title: title, body: body, badge: badge)
+end
+
+def panel_html(panel, active: false)
+  <<~HTML
+    <section id="#{panel.id}" class="panel#{active ? ' active' : ''}">
+    <h2>#{h(panel.title)}</h2>
+    <div class="panel-body">
+    #{panel.body}
+    </div>
+    </section>
+  HTML
+end
+
+def tabbed(panels)
+  links = panels.each_with_index.map do |panel, index|
+    badge = panel.badge ? "<span class=\"badge\">#{h(panel.badge)}</span>" : ''
+    "<a href=\"##{panel.id}\" id=\"tab-#{panel.id}\"#{index.zero? ? ' class="active"' : ''}>#{h(panel.tab)}#{badge}</a>"
+  end
+  <<~HTML
+    <nav class="tabs" aria-label="Sections"><div class="tabs-track">#{links.join}</div></nav>
+    <div class="panels">
+    #{panels.each_with_index.map { |panel, index| panel_html(panel, active: index.zero?) }.join}
+    </div>
   HTML
 end
 
@@ -147,7 +189,7 @@ def duplicate_cell(outcomes, cases_by_variant, variants, part)
   td(inline(text), css, title: details.join("\n"), html: true)
 end
 
-def duplicates_section(run, variants, cases_by_variant, versions)
+def duplicates_panel(run, variants, cases_by_variant, versions)
   group_variants = variants.select { |_, variant| variant['group'] == 'duplicates' }
   legend = group_variants.map do |key, variant|
     definition = variant['why'] ? variant : variant.merge(Interop::Results.why(key))
@@ -161,14 +203,11 @@ def duplicates_section(run, variants, cases_by_variant, versions)
   end
   header_label, header_url = Interop::Results::RFC.fetch('header_names')
   claim_label, claim_url = Interop::Results::RFC.fetch('claim_names')
-  <<~HTML
-    <section id="duplicates">
-    <h2>Repeated names</h2>
+  panel('duplicates', 'Repeated names', 'Repeated names', <<~HTML)
     <p>Each library tried HS256 tokens that repeat a header parameter or a claim. One copy is valid and the other is wrong, so the result shows which copy the library used.</p>
     <p class="why"><strong>Why:</strong> #{inline(Interop::Results::DUPLICATE_WHY)} <a href="#{h(header_url)}">#{h(header_label)}</a>, <a href="#{h(claim_url)}">#{h(claim_label)}</a></p>
     <dl class="variants">#{legend}</dl>
     #{table(['Library', inline('Header: two `alg`'), inline('Payload: two `exp`')], rows)}
-    </section>
   HTML
 end
 
@@ -192,7 +231,7 @@ def nested_cell(outcomes, cases_by_variant, variants)
   td(inline(text), css, title: details.join("\n"), html: true)
 end
 
-def nested_section(run, variants, cases_by_variant, versions)
+def nested_panel(run, variants, cases_by_variant, versions)
   group_variants = variants.select { |_, variant| variant['group'] == 'nested' }
   legend = group_variants.map do |key, variant|
     definition = variant['why'] ? variant : variant.merge(Interop::Results.why(key))
@@ -204,22 +243,24 @@ def nested_section(run, variants, cases_by_variant, versions)
      nested_cell(outcomes, cases_by_variant, variants),
      variant_cell(outcomes, cases_by_variant.fetch('opaque_payload', []), 'rejected')]
   end
-  <<~HTML
-    <section id="nested">
-    <h2>Nested tokens</h2>
+  panel('nested', 'Nested tokens', 'Nested tokens', <<~HTML)
     <p>Each library tried, with its normal decode call, HS256 tokens that carry another HS256 token as their payload.</p>
     #{why(Interop::Results::NESTED_WHY, 'nested')}
     <dl class="variants">#{legend}</dl>
     #{table(['Library', 'Nested token', 'Payload not JSON'], rows)}
-    </section>
   HTML
 end
 
-def changes_section(changes, previous, root)
-  return '<section id="changes"><h2>Changes</h2><p>This is the first recorded run.</p></section>' unless changes
+def changes_panel(changes, previous, root)
+  count = changes ? Interop::Changes.count(changes) : 0
+  panel('changes', 'Changes', 'Changes since the last run', changes_body(changes, previous, root), badge: count.positive? ? count : nil)
+end
+
+def changes_body(changes, previous, root)
+  return '<p>This is the first recorded run.</p>' unless changes
 
   link = "<a href=\"#{root}runs/#{h(previous['run']['slug'])}.html\">#{h(date(previous))}</a>"
-  return "<section id=\"changes\"><h2>Changes</h2><p>Nothing changed since the run on #{link}.</p></section>" if Interop::Changes.count(changes).zero?
+  return "<p>Nothing changed since the run on #{link}.</p>" if Interop::Changes.count(changes).zero?
 
   parts = ["<p>Compared with the run on #{link}.</p>"]
   unless changes['versions'].empty?
@@ -244,7 +285,7 @@ def changes_section(changes, previous, root)
     end
     parts << "<h3>Identity provider keys</h3>#{table(%w[Provider What Before Now], rows)}"
   end
-  "<section id=\"changes\"><h2>Changes</h2>#{parts.join("\n")}</section>"
+  parts.join("\n")
 end
 
 ROLE_NOTES = {
@@ -252,7 +293,7 @@ ROLE_NOTES = {
   'short' => 'An RSA key shorter than 2048 bits, which RFC 7518 does not allow for signatures'
 }.freeze
 
-def keys_section(run, versions)
+def keys_panel(run, versions)
   keys = run['keys'] || { 'providers' => {}, 'libraries' => {} }
   github = run['github_token'] || { 'token' => { 'error' => 'Not checked in this run' }, 'libraries' => {} }
   providers = keys['providers']
@@ -303,15 +344,12 @@ def keys_section(run, versions)
                    'Libraries without JWK support were given the key as a PEM.'
                end
   details = detail_rows.empty? ? '' : "<details><summary>Keys that some libraries could not load (#{detail_rows.size})</summary>#{table(['Provider', 'Key', 'Type', 'Could not load it'], detail_rows)}</details>"
-  <<~HTML
-    <section id="real-world">
-    <h2>Real keys and tokens</h2>
+  panel('real-world', 'Real keys', 'Real keys and tokens', <<~HTML)
     <p>#{token_text}</p>
-    <p>Each library that reads JWKs also loaded the key sets of all #{providers.size} identity providers below, and each key in them on its own. Encryption keys, RSA keys shorter than 2048 bits, and curves a library doesn't support can fail on their own. A whole set should still load.</p>
+    <p>Each library that reads JWKs also loaded the key sets of all #{providers.size} identity providers, and each key in them on its own. Encryption keys, RSA keys shorter than 2048 bits, and curves a library doesn't support can fail on their own. A whole set should still load.</p>
     #{why('Implementations should ignore keys they do not understand instead of rejecting the whole set. A library that fails on one unusual key cannot verify any token from that provider.', 'jwk_set')}
     #{table(['Library', 'GitHub token', 'Key sets loaded', 'Keys loaded', 'Sets that failed'], rows)}
     #{details}
-    </section>
   HTML
 end
 
@@ -326,8 +364,7 @@ def run_page(run, previous, changes, root)
   meta << "<a href=\"https://github.com/#{REPOSITORY}/commit/#{h(run.dig('run', 'commit'))}\">commit #{h(run.dig('run', 'commit').to_s[0, 7])}</a>" if run.dig('run', 'commit')
   meta << "<a href=\"#{root}data/#{h(run['run']['slug'])}.json\">raw data</a>"
 
-  sections = []
-  sections << <<~HTML
+  intro = <<~HTML
     <section class="intro">
     <h1>Results from #{h(date(run))}</h1>
     <p class="meta">#{meta.join(' · ')}</p>
@@ -335,7 +372,7 @@ def run_page(run, previous, changes, root)
     <p class="legend">✅ accepted or worked · ❌ rejected or failed · ⚠️ only for some algorithms · – not supported. The colour says whether that is what the RFCs require: <span class="good">green</span> yes, <span class="warn">amber</span> more lenient or stricter, <span class="bad">red</span> broken. Hover over a cell for details and errors.</p>
     </section>
   HTML
-  sections << changes_section(changes, previous, root)
+  panels = [changes_panel(changes, previous, root)]
 
   rows = run.fetch('produced').map do |id, by_algorithm|
     [library_cell(id, versions[id])] + algorithms.map do |alg|
@@ -349,13 +386,10 @@ def run_page(run, previous, changes, root)
     end
   end
   stats = run.fetch('token_stats')
-  sections << <<~HTML
-    <section id="producing">
-    <h2>Tokens created by each library</h2>
+  panels << panel('producing', 'Created tokens', 'Tokens created by each library', <<~HTML)
     <p>Each library signed the same payloads with each algorithm it supports. ✅ means every token was base64url without padding and its header named the algorithm that was asked for. #{stats['with_url_characters']} of #{stats['total']} tokens contain <code>-</code> or <code>_</code>, so a library using the standard alphabet would have shown up.</p>
     #{why('A token that is padded, uses the standard alphabet, or names another algorithm is rejected by libraries that follow the RFC.', 'base64url')}
     #{table(['Library'] + algorithms, rows)}
-    </section>
   HTML
 
   rows = run.fetch('verified').map do |id, outcomes|
@@ -368,19 +402,16 @@ def run_page(run, previous, changes, root)
       end
     end
   end
-  sections << <<~HTML
-    <section id="algorithms">
-    <h2>Verifying a normal token</h2>
+  panels << panel('algorithms', 'Normal tokens', 'Verifying a normal token', <<~HTML)
     <p>Each library tried to verify a correctly written token for each algorithm.</p>
     #{why('Every library has to accept a token written the way the RFC says. ML-DSA comes from RFC 9964, and `Ed25519` from RFC 9864.', 'compact')}
     #{table(['Library'] + algorithms, rows)}
-    </section>
   HTML
 
   [
-    ['encoding', 'encodings', 'Tokens with other encodings', 'Each library tried to verify an HS256, RS256 and ES256 token written in another encoding.'],
-    ['edge', 'edge-cases', 'Other edge cases', 'Each library tried to verify tokens that bend other rules.']
-  ].each do |group, anchor, title, intro|
+    ['encoding', 'encodings', 'Encodings', 'Tokens with other encodings', 'Each library tried to verify an HS256, RS256 and ES256 token written in another encoding.'],
+    ['edge', 'edge-cases', 'Edge cases', 'Other edge cases', 'Each library tried to verify tokens that bend other rules.']
+  ].each do |group, anchor, tab, title, description|
     group_variants = variants.select { |_, variant| variant['group'] == group }
     legend = group_variants.map do |key, variant|
       definition = variant['why'] ? variant : variant.merge(Interop::Results.why(key))
@@ -392,11 +423,11 @@ def run_page(run, previous, changes, root)
       end
     end
     headers = ['Library'] + group_variants.map { |_, variant| inline(variant['title']) }
-    sections << "<section id=\"#{anchor}\"><h2>#{h(title)}</h2><p>#{h(intro)}</p><dl class=\"variants\">#{legend}</dl>#{table(headers, rows)}</section>"
+    panels << panel(anchor, tab, title, "<p>#{h(description)}</p>\n<dl class=\"variants\">#{legend}</dl>\n#{table(headers, rows)}")
   end
 
-  sections << duplicates_section(run, variants, cases_by_variant, versions) if variants.any? { |_, variant| variant['group'] == 'duplicates' }
-  sections << nested_section(run, variants, cases_by_variant, versions) if variants.any? { |_, variant| variant['group'] == 'nested' }
+  panels << duplicates_panel(run, variants, cases_by_variant, versions) if variants.any? { |_, variant| variant['group'] == 'duplicates' }
+  panels << nested_panel(run, variants, cases_by_variant, versions) if variants.any? { |_, variant| variant['group'] == 'nested' }
 
   rows = run.fetch('cross').map do |id, summary|
     failed_for = summary['failures'].map { |failure| "#{failure['producer']} #{failure['alg']}" }.uniq
@@ -405,16 +436,13 @@ def run_page(run, previous, changes, root)
      td("#{failed_for.empty? ? '✅' : '⚠️'} #{summary['verified']} of #{summary['total']}", failed_for.empty? ? 'good' : 'warn'),
      td(failed_for.empty? ? '–' : failed_for.join(', '), title: errors)]
   end
-  sections << <<~HTML
-    <section id="cross">
-    <h2>Tokens from other libraries</h2>
-    <p>Each library tried to verify a sample of the tokens created by all the libraries above, for the algorithms it supports.</p>
+  panels << panel('cross', 'Other libraries', 'Tokens from other libraries', <<~HTML)
+    <p>Each library tried to verify a sample of the tokens created by all the other libraries, for the algorithms it supports.</p>
     #{why('A token from one library has to verify in another. This is what breaks when a library writes or reads tokens differently.')}
     #{table(['Library', 'Verified', 'Failed for'], rows)}
-    </section>
   HTML
 
-  sections << keys_section(run, versions) if run['keys'] || run['github_token']
+  panels << keys_panel(run, versions) if run['keys'] || run['github_token']
 
   jwks = run.fetch('jwks')
   unless jwks.empty?
@@ -436,17 +464,14 @@ def run_page(run, previous, changes, root)
        td(extra.empty? ? '–' : extra, html: true),
        findings.empty? ? td('✅', 'good') : td("⚠️ #{findings.first(3).join('; ')}", 'warn', title: findings.join("\n"))]
     end
-    sections << <<~HTML
-      <section id="jwks">
-      <h2>Keys published by identity providers</h2>
+    panels << panel('jwks', 'Provider keys', 'Keys published by identity providers', <<~HTML)
       <p>The JWKS each provider publishes, found through its OpenID Connect discovery document. Amber marks RSA keys shorter than 2048 bits and keys without <code>alg</code>, which leave the algorithm to the token or the library. <code>x5c</code> holds a certificate chain, and <code>x5t</code> and <code>x5t#S256</code> are certificate thumbprints. Other members are not defined in RFC 7517 or RFC 7518. Encoding checks that base64url values have no padding and use the URL-safe alphabet.</p>
       #{why('RSA keys for RS256 and PS256 must be at least 2048 bits. A key without `alg` lets the token pick the algorithm, which is how algorithm confusion attacks start.', 'rsa_size')}
       #{table(['Provider', 'Keys', 'Key types', '<code>alg</code>', '<code>use</code>', 'Certificates', 'Other members', 'Encoding'], rows)}
-      </section>
     HTML
   end
 
-  sections.join("\n")
+  intro + tabbed(panels)
 end
 
 FileUtils.rm_rf(output)
@@ -460,13 +485,13 @@ entries = runs.each_with_index.map do |run, index|
   previous = index.positive? ? runs[index - 1] : nil
   changes = Interop::Changes.between(previous, run)
   slug = run['run']['slug']
-  File.write(File.join(output, 'runs', "#{slug}.html"), layout(title: "JWT interop, #{date(run)}", root: '../', body: run_page(run, previous, changes, '../')))
+  File.write(File.join(output, 'runs', "#{slug}.html"), layout(title: "JWT interop, #{date(run)}", root: '../', current: 'history', body: run_page(run, previous, changes, '../')))
   File.write(File.join(output, 'data', "#{slug}.json"), JSON.generate(run))
   { 'run' => run, 'changes' => changes }
 end
 
 latest = entries.last
-File.write(File.join(output, 'index.html'), layout(title: 'JWT interop', root: '', body: run_page(latest['run'], entries[-2]&.dig('run'), latest['changes'], '')))
+File.write(File.join(output, 'index.html'), layout(title: 'JWT interop', root: '', current: 'latest', body: run_page(latest['run'], entries[-2]&.dig('run'), latest['changes'], '')))
 File.write(File.join(output, 'data', 'latest.json'), JSON.generate(latest['run']))
 File.write(File.join(output, 'data', 'index.json'), JSON.pretty_generate(entries.map { |entry| entry['run'].slice('generated_at', 'run') }))
 
@@ -488,10 +513,8 @@ history_body = <<~HTML
   <h1>History</h1>
   <p>Every run of the workflow on <code>main</code> is kept. Each run lists what changed since the one before: library versions, how libraries behave, and the keys identity providers publish. The raw results are in <a href="data/index.json">data/index.json</a>.</p>
   </section>
-  <section>
-  #{table(['Run', 'Trigger', 'Libraries', 'Library updates', 'Behaviour changes', 'Key changes'], rows)}
-  </section>
+  #{panel_html(panel('runs', 'Runs', "#{entries.size} recorded #{entries.size == 1 ? 'run' : 'runs'}", table(['Run', 'Trigger', 'Libraries', 'Library updates', 'Behaviour changes', 'Key changes'], rows)), active: true)}
 HTML
-File.write(File.join(output, 'history.html'), layout(title: 'JWT interop history', root: '', body: history_body))
+File.write(File.join(output, 'history.html'), layout(title: 'JWT interop history', root: '', current: 'history', body: history_body))
 
 puts "Built #{entries.size} runs into #{output}"
