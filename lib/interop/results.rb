@@ -24,7 +24,14 @@ module Interop
       'exp' => ['RFC 7519, section 4.1.4', 'https://www.rfc-editor.org/rfc/rfc7519#section-4.1.4'],
       'header_names' => ['RFC 7515, section 4', 'https://www.rfc-editor.org/rfc/rfc7515#section-4'],
       'claim_names' => ['RFC 7519, section 4', 'https://www.rfc-editor.org/rfc/rfc7519#section-4'],
-      'nested' => ['RFC 7519, section 5.2', 'https://www.rfc-editor.org/rfc/rfc7519#section-5.2']
+      'nested' => ['RFC 7519, section 5.2', 'https://www.rfc-editor.org/rfc/rfc7519#section-5.2'],
+      'none' => ['RFC 7518, section 3.6', 'https://www.rfc-editor.org/rfc/rfc7518#section-3.6'],
+      'algorithm_verification' => ['RFC 8725, section 3.1', 'https://www.rfc-editor.org/rfc/rfc8725#section-3.1'],
+      'key_origin' => ['RFC 7515, section 10.3', 'https://www.rfc-editor.org/rfc/rfc7515#section-10.3'],
+      'canonical_base64' => ['RFC 4648, section 3.5', 'https://www.rfc-editor.org/rfc/rfc4648#section-3.5'],
+      'nbf' => ['RFC 7519, section 4.1.5', 'https://www.rfc-editor.org/rfc/rfc7519#section-4.1.5'],
+      'utf8' => ['RFC 8725, section 3.7', 'https://www.rfc-editor.org/rfc/rfc8725#section-3.7'],
+      'rsa_length' => ['RFC 8017, section 8.2.2', 'https://www.rfc-editor.org/rfc/rfc8017#section-8.2.2']
     }.freeze
 
     NESTED_WHY = 'A token whose `cty` is `JWT` carries another JWT as its payload, and each layer is validated as a JWT of its ' \
@@ -45,14 +52,47 @@ module Interop
       'padded_everywhere' => ['base64url', 'The RFC forbids the padding, but AWS Application Load Balancer issues these tokens, so ' \
                                            'libraries that follow the RFC cannot verify them.'],
       'standard_base64_everywhere' => ['base64url', 'A token in standard Base64 is not a JWS. Accepting it shows how lenient the decoder is.'],
+      'noncanonical_signature' => ['canonical_base64', 'Encoders set the unused bits to zero, and decoders may reject anything else. A ' \
+                                                       'library that ignores them accepts several spellings of the same signature, ' \
+                                                       'the same problem as padding.'],
+      'line_break_signature' => ['base64url', 'Base64url in JWS has no line breaks, spaces or other extra characters. A decoder that ' \
+                                              'skips them accepts more than one spelling of the same token.'],
+      'trailing_dot' => ['compact', 'A JWS in compact form has exactly three parts. A library that ignores what comes after the third ' \
+                                    'accepts text that other libraries reject.'],
+      'alg_none' => ['none', 'An unsecured JWS has no signature, so anyone can write one. Libraries must not accept it unless the ' \
+                             'application asks for that, and every library here was set up for a signed algorithm.'],
+      'hmac_public_key' => ['algorithm_verification', 'The public key is public. A library that lets the token switch to HS256 uses it ' \
+                                                      'as the HMAC secret, so anyone can sign tokens it accepts. This is the ' \
+                                                      'algorithm confusion attack, and why a key must only be used with one algorithm.'],
+      'ecdsa_zero' => ['ecdsa', 'ECDSA verification requires `r` and `s` to be between 1 and the order of the curve. A verifier that ' \
+                                'skips the check accepts this signature for any payload and any key, as Java did before ' \
+                                'CVE-2022-21449 was fixed.'],
+      'embedded_jwk' => ['key_origin', 'Whoever made the token chose that key. A library that verifies with the key in the header ' \
+                                       'instead of the one it was given accepts tokens from anyone, as node-jose did before ' \
+                                       'CVE-2018-0114 was fixed.'],
       'unknown_crit' => ['crit', 'The RFC says the JWS is invalid if the recipient does not understand an extension listed in `crit`. ' \
                                  'Ignoring it can mean reading the token differently from what the issuer intended.'],
+      'crit_empty' => ['crit', 'Producers must not send an empty `crit`, and recipients may reject it. Both answers follow the RFC, ' \
+                               'but libraries that answer differently disagree about the same token.'],
+      'crit_alg' => ['crit', 'Producers must not list names the RFCs define, such as `alg`, in `crit`, and recipients may reject a ' \
+                             'token that does. Both answers follow the RFC.'],
       'alg_case' => ['alg', 'The `alg` value is case-sensitive. A library that matches it in any case can disagree with another ' \
                             'component about which algorithm a token uses.'],
+      'missing_alg' => ['alg', '`alg` must be present. A library that falls back on the algorithm it was set up with accepts a header ' \
+                               'that stricter libraries reject.'],
+      'nbf_future' => ['nbf', 'A token must not be accepted before its `nbf` time. A library that accepts it does not check `nbf`, so ' \
+                              'a token meant for later works now.'],
+      'invalid_utf8' => ['utf8', 'JSON in a JWT has to be UTF-8. A library that replaces the invalid byte reads a different `sub` ' \
+                                 'from one that keeps it, so two components can disagree about who the token is for.'],
       'high_s' => ['ecdsa', 'The RFC does not forbid the second form, so libraries accept it. Code that tells tokens apart by their ' \
                             'signature should not assume there is only one.'],
       'der_signature' => ['ecdsa', 'The RFC requires `r` and `s` as two fixed-length numbers. DER is how most crypto APIs return ' \
                                    'ECDSA signatures, so a library that passes them through unchanged writes tokens nobody else accepts.'],
+      'ecdsa_long_signature' => ['ecdsa', 'The RFC requires `r` and `s` as exactly 32 bytes each for ES256. A library that splits the ' \
+                                          'signature in half and reads two numbers accepts this one too, so one signature can be ' \
+                                          'written in more than one way.'],
+      'rsa_short_signature' => ['rsa_length', 'An RSA signature must be exactly as long as the key. A library that accepts it a byte ' \
+                                              'short accepts a second spelling of the same signature.'],
       'pss_salt_zero' => ['pss', 'The salt has to be as long as the hash. Libraries that accept other lengths accept signatures that ' \
                                  'stricter libraries reject.'],
       'pss_salt_max' => ['pss', 'The salt has to be as long as the hash. Libraries that accept other lengths accept signatures that ' \
@@ -94,28 +134,86 @@ module Interop
         'group' => 'encoding', 'title' => 'Standard Base64 everywhere', 'expected' => 'rejected',
         'description' => 'standard Base64 with padding in all three parts, signed over those parts'
       },
+      'noncanonical_signature' => {
+        'group' => 'encoding', 'title' => 'Unused bits set', 'expected' => 'rejected',
+        'description' => 'the normal token with the unused low bits of the last signature character set, so it still decodes to ' \
+                         'the same bytes'
+      },
+      'line_break_signature' => {
+        'group' => 'encoding', 'title' => 'Line break in signature', 'expected' => 'rejected',
+        'description' => 'the normal token with a line break in the middle of the signature'
+      },
+      'trailing_dot' => {
+        'group' => 'encoding', 'title' => 'Trailing dot', 'expected' => 'rejected',
+        'description' => 'the normal token followed by a `.`, which adds an empty fourth part'
+      },
+      'alg_none' => {
+        'group' => 'attack', 'title' => '`alg` is `none`', 'expected' => 'rejected',
+        'description' => 'a token with `"alg":"none"` and an empty signature, given to a library set up for HS256, RS256 or ES256'
+      },
+      'hmac_public_key' => {
+        'group' => 'attack', 'title' => 'Public key as HMAC secret', 'expected' => 'rejected',
+        'description' => 'an HS256 token whose secret is the RSA or EC public key as PEM, given to a library set up for RS256 or ' \
+                         'ES256 with that key'
+      },
+      'ecdsa_zero' => {
+        'group' => 'attack', 'title' => 'ECDSA zero signature', 'expected' => 'rejected',
+        'description' => 'an ES256, ES384 and ES512 token whose signature is all zero bytes, so `r` and `s` are both 0'
+      },
+      'embedded_jwk' => {
+        'group' => 'attack', 'title' => 'Key in the header', 'expected' => 'rejected',
+        'description' => 'an RS256 and an ES256 token signed with another key, which the token carries in its `jwk` header'
+      },
       'unknown_crit' => {
         'group' => 'edge', 'title' => 'Unknown `crit`', 'expected' => 'rejected',
         'description' => 'an HS256 token whose `crit` header lists an extension nobody understands. RFC 7515 says it must be rejected'
+      },
+      'crit_empty' => {
+        'group' => 'edge', 'title' => 'Empty `crit`', 'expected' => 'either',
+        'description' => 'an HS256 token with `"crit":[]`'
+      },
+      'crit_alg' => {
+        'group' => 'edge', 'title' => '`crit` lists `alg`', 'expected' => 'either',
+        'description' => 'an HS256 token with `"crit":["alg"]`'
       },
       'alg_case' => {
         'group' => 'edge', 'title' => '`alg` in other case', 'expected' => 'rejected',
         'description' => '`hs256` instead of `HS256`, and `ED25519` instead of `Ed25519`. Algorithm names are case-sensitive'
       },
+      'missing_alg' => {
+        'group' => 'edge', 'title' => 'No `alg`', 'expected' => 'rejected',
+        'description' => 'an HS256 token whose header has no `alg`'
+      },
+      'nbf_future' => {
+        'group' => 'edge', 'title' => '`nbf` in the future', 'expected' => 'rejected',
+        'description' => 'an HS256 token that is not valid before 2096'
+      },
+      'invalid_utf8' => {
+        'group' => 'edge', 'title' => 'Invalid UTF-8', 'expected' => 'rejected',
+        'description' => 'an HS256 token whose `sub` claim contains the byte `FF`, which is not valid UTF-8'
+      },
       'high_s' => {
-        'group' => 'edge', 'title' => 'ECDSA high S', 'expected' => 'accepted',
+        'group' => 'signature', 'title' => 'ECDSA high S', 'expected' => 'accepted',
         'description' => 'an ES256 signature using the larger of the two valid `s` values, which is the same signature written differently'
       },
       'der_signature' => {
-        'group' => 'edge', 'title' => 'ECDSA DER signature', 'expected' => 'rejected',
+        'group' => 'signature', 'title' => 'ECDSA DER signature', 'expected' => 'rejected',
         'description' => 'an ES256 signature in DER encoding instead of the fixed-length `r` and `s` that RFC 7518 requires'
       },
+      'ecdsa_long_signature' => {
+        'group' => 'signature', 'title' => 'ECDSA 33-byte numbers', 'expected' => 'rejected',
+        'description' => 'an ES256 signature with `r` and `s` each written as 33 bytes, with a leading zero byte'
+      },
+      'rsa_short_signature' => {
+        'group' => 'signature', 'title' => 'RSA signature a byte short', 'expected' => 'rejected',
+        'description' => 'an RS256 signature that starts with a zero byte, written without that byte'
+      },
       'pss_salt_zero' => {
-        'group' => 'edge', 'title' => 'PS256 without salt', 'expected' => 'rejected',
+        'group' => 'signature', 'title' => 'PS256 without salt', 'expected' => 'rejected',
         'description' => 'a PS256 signature with an empty salt. RFC 7518 requires a salt as long as the hash'
       },
       'pss_salt_max' => {
-        'group' => 'edge', 'title' => 'PS256 longest salt', 'expected' => 'rejected',
+        'group' => 'signature', 'title' => 'PS256 longest salt', 'expected' => 'rejected',
         'description' => 'a PS256 signature with the longest possible salt'
       },
       'expired' => {

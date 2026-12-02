@@ -157,6 +157,40 @@ def high_s(input)
 end
 
 ENCODING_ALGORITHMS = %w[HS256 RS256 ES256].freeze
+NOT_BEFORE = 4_000_000_000
+B64URL_ALPHABET = [*'A'..'Z', *'a'..'z', *'0'..'9', '-', '_'].join.freeze
+
+# Keys an attacker controls, for the token that carries its own key in the header.
+ATTACKER_KEYS = { 'RS256' => OpenSSL::PKey::RSA.new(2048), 'ES256' => OpenSSL::PKey::EC.generate('prime256v1') }.freeze
+
+# The public keys exactly as the runners hand them to the libraries.
+PUBLIC_PEMS = { 'RS256' => RSA_KEY.public_to_pem, 'ES256' => EC_KEYS.fetch('p256').first.public_to_pem }.freeze
+
+def b64url_decode(data)
+  (data.tr('-_', '+/') + ('=' * (-data.length % 4))).unpack1('m0')
+end
+
+# Sets the lowest unused bit of the last character, which still decodes to the same bytes.
+def spare_bits(segment)
+  raise "#{segment.length} characters have no unused bits" if (segment.length % 4).zero?
+
+  segment[0...-1] + B64URL_ALPHABET[B64URL_ALPHABET.index(segment[-1]) + 1]
+end
+
+def embedded_key(alg, payload)
+  key = ATTACKER_KEYS.fetch(alg)
+  jwk = alg == 'RS256' ? rsa_jwk(key).first : ec_jwk(key, 'P-256', 32).first
+  build(alg, payload, header: { 'jwk' => jwk }, signature: lambda { |input|
+    alg == 'RS256' ? key.sign('SHA256', input) : ecdsa_raw(key.sign('SHA256', input), 32)
+  })
+end
+
+def invalid_utf8(alg, payload)
+  claims = JSON.generate(payload).b.sub('"sub":"interop"'.b, "\"sub\":\"interop\xFF\"".b)
+  raise 'No sub claim to change' unless claims.include?("\xFF".b)
+
+  build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT'), claims)
+end
 
 VARIANTS = [
   ['canonical', ALGORITHMS, ->(alg, payload) { build(alg, payload) }, ->(_) { true }],
@@ -172,17 +206,52 @@ VARIANTS = [
    ->(segments) { segments[1].end_with?('=') && segments[2].end_with?('=') }],
   ['standard_base64_everywhere', ENCODING_ALGORITHMS, ->(alg, payload) { build(alg, payload, encoding: :standard) },
    ->(segments) { segments[1].end_with?('=') && segments[1].match?(%r{[+/]}) && segments[2].match?(%r{[+/]}) }],
+  ['noncanonical_signature', ENCODING_ALGORITHMS, lambda { |alg, payload|
+    header, body, signature = build(alg, payload)
+    [header, body, spare_bits(signature)]
+  }, ->(_) { true }],
+  ['line_break_signature', ENCODING_ALGORITHMS, lambda { |alg, payload|
+    header, body, signature = build(alg, payload)
+    [header, body, signature.dup.insert(signature.length / 8 * 4, "\n")]
+  }, ->(_) { true }],
+  ['trailing_dot', ENCODING_ALGORITHMS, ->(alg, payload) { [*build(alg, payload), ''] }, ->(_) { true }],
+  ['alg_none', ENCODING_ALGORITHMS, lambda { |alg, payload|
+    build(alg, payload, header: { 'alg' => 'none' }, signature: ->(_) { '' })
+  }, ->(_) { true }],
+  ['hmac_public_key', %w[RS256 ES256], lambda { |alg, payload|
+    build(alg, payload, header: { 'alg' => 'HS256' },
+                        signature: ->(input) { OpenSSL::HMAC.digest('SHA256', PUBLIC_PEMS.fetch(alg), input) })
+  }, ->(_) { true }],
+  ['ecdsa_zero', %w[ES256 ES384 ES512], lambda { |alg, payload|
+    _, _, size = EC_KEYS.fetch(KEY_FOR_ALGORITHM.fetch(alg))
+    build(alg, payload, signature: ->(_) { "\x00".b * (2 * size) })
+  }, ->(_) { true }],
+  ['embedded_jwk', %w[RS256 ES256], ->(alg, payload) { embedded_key(alg, payload) }, ->(_) { true }],
   ['unknown_crit', %w[HS256], lambda { |alg, payload|
     build(alg, payload, header: { 'crit' => ['urn:example:unknown'], 'urn:example:unknown' => true })
   }, ->(_) { true }],
+  ['crit_empty', %w[HS256], ->(alg, payload) { build(alg, payload, header: { 'crit' => [] }) }, ->(_) { true }],
+  ['crit_alg', %w[HS256], ->(alg, payload) { build(alg, payload, header: { 'crit' => ['alg'] }) }, ->(_) { true }],
   ['alg_case', %w[HS256 Ed25519], lambda { |alg, payload|
     other_case = alg == 'Ed25519' ? 'ED25519' : alg.downcase
     build(alg, payload, header: { 'alg' => other_case }, signature: ->(input) { sign(alg, input) })
   }, ->(_) { true }],
+  ['missing_alg', %w[HS256], ->(alg, payload) { build_json(alg, JSON.generate('typ' => 'JWT'), JSON.generate(payload)) }, ->(_) { true }],
+  ['nbf_future', %w[HS256], ->(alg, payload) { build(alg, payload.merge('nbf' => NOT_BEFORE)) }, ->(_) { true }],
+  ['invalid_utf8', %w[HS256], ->(alg, payload) { invalid_utf8(alg, payload) }, ->(_) { true }],
   ['high_s', %w[ES256], ->(alg, payload) { build(alg, payload, signature: ->(input) { high_s(input) }) }, ->(_) { true }],
   ['der_signature', %w[ES256], lambda { |alg, payload|
     build(alg, payload, signature: ->(input) { EC_KEYS.fetch('p256').first.sign('SHA256', input) })
   }, ->(_) { true }],
+  ['ecdsa_long_signature', %w[ES256], lambda { |alg, payload|
+    build(alg, payload, signature: ->(input) { ecdsa_raw(EC_KEYS.fetch('p256').first.sign('SHA256', input), 33) })
+  }, ->(_) { true }],
+  # RSA signatures are deterministic, so this tries payloads until one signs to a value that starts with a zero byte.
+  ['rsa_short_signature', %w[RS256], lambda { |alg, payload|
+    header, body, signature = build(alg, payload)
+    raw = b64url_decode(signature)
+    [header, body, b64url(raw.byteslice(1..))] if raw.getbyte(0).zero?
+  }, ->(segments) { segments }],
   ['pss_salt_zero', %w[PS256], ->(alg, payload) { build(alg, payload, pss_salt: 0) }, ->(_) { true }],
   ['pss_salt_max', %w[PS256], ->(alg, payload) { build(alg, payload, pss_salt: :max) }, ->(_) { true }],
   ['expired', %w[HS256], ->(alg, payload) { build(alg, payload.merge('exp' => EXPIRED)) }, ->(_) { true }],
@@ -209,7 +278,7 @@ CLAIMS = { 'sub' => 'interop', 'iat' => 1_700_000_000, 'exp' => 4_102_444_800 }.
 
 cases = VARIANTS.flat_map do |variant, algorithms, builder, wanted|
   algorithms.map do |alg|
-    segments = (0..1000).lazy.map do |attempt|
+    segments = (0..5000).lazy.map do |attempt|
       builder.call(alg, CLAIMS.merge('case' => variant, 'attempt' => attempt, 'data' => '?>~' * (1 + (attempt % 3))))
     end.find { |candidate| wanted.call(candidate) }
     raise "Could not build #{variant} for #{alg}" unless segments

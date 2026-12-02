@@ -6,24 +6,36 @@ Checks how JWT libraries in different languages handle each other's tokens, and 
 
 1. **Tokens each library creates.** Every library signs the same payloads with each of HS256, RS256, PS256, ES256, ES384, ES512, EdDSA, Ed25519 ([RFC 9864](https://www.rfc-editor.org/rfc/rfc9864)), and the post-quantum ML-DSA-44, ML-DSA-65 and ML-DSA-87 ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964)) it supports. ML-DSA keys are given as seed-only PKCS#8 and SPKI PEMs, and as `AKP` JWKs. Each token is checked for being base64url without padding, and for naming the algorithm that was asked for in its header.
 2. **Tokens from every other library.** Every library verifies a sample of the tokens the others created.
-3. **The same token written in different ways.** Every library tries to verify an HS256, RS256 and ES256 token that is
+3. **Known attacks.** Every library must reject
+   - a token with `alg` set to `none` and no signature ([RFC 7518, section 3.6](https://www.rfc-editor.org/rfc/rfc7518#section-3.6)),
+   - an HS256 token whose HMAC secret is the RSA or EC public key, given to a library set up for RS256 or ES256 ([RFC 8725, section 3.1](https://www.rfc-editor.org/rfc/rfc8725#section-3.1)),
+   - an ES256, ES384 and ES512 signature of all zero bytes, the bug behind CVE-2022-21449,
+   - a token signed with another key that it carries in its `jwk` header, the bug behind CVE-2018-0114 ([RFC 7515, section 10.3](https://www.rfc-editor.org/rfc/rfc7515#section-10.3)).
+4. **The same token written in different ways.** Every library tries to verify an HS256, RS256 and ES256 token that is
    - written normally,
    - given a padded signature,
    - given `+` and `/` in the signature,
    - padded in all three parts, as AWS Application Load Balancer does,
-   - written in standard Base64 in all three parts.
-4. **Other edge cases.** Every library tries to verify
-   - a token whose `crit` header lists an unknown extension,
-   - a token whose `alg` is written in another case, `hs256` or `ED25519`,
-   - an ES256 token with a high `s` value, and one with a DER-encoded signature,
+   - written in standard Base64 in all three parts,
+   - given a signature whose unused low bits are set ([RFC 4648, section 3.5](https://www.rfc-editor.org/rfc/rfc4648#section-3.5)),
+   - given a line break in the signature,
+   - followed by a `.`.
+5. **Other edge cases.** Every library tries to verify HS256 tokens
+   - whose `crit` header lists an unknown extension, is empty, or lists `alg`,
+   - whose `alg` is written in another case, `hs256` (and `ED25519` for Ed25519), or is missing,
+   - whose `nbf` is in the future,
+   - whose `sub` claim is not valid UTF-8.
+6. **Unusual signatures.** Every library tries to verify
+   - an ES256 token with a high `s` value, one with a DER-encoded signature, and one with `r` and `s` written as 33 bytes each,
+   - an RS256 token whose signature starts with a zero byte, written without it,
    - a PS256 token with an empty salt, and one with the longest possible salt.
 
-   Every hand-built token carries a valid signature over its parts exactly as written.
-5. **Repeated names.** Every library tries HS256 tokens that repeat `alg` in the header or `exp` in the payload, with one copy valid and the other wrong. RFC 7515 and RFC 7519 allow rejecting the token or using the last value, and the report shows which one each library does, or whether it uses the first value. An expired token shows which libraries check `exp` at all.
-6. **Nested tokens.** Every library tries, with its normal decode call, an HS256 token with `cty: JWT` whose payload is another HS256 token, one whose inner token has a wrong signature, and one whose inner token is unsigned. A token whose payload isn't JSON shows which libraries hand back any payload as it is.
-7. **JWKS from identity providers.** For the public keys of well-known providers, the report lists the key types and sizes, the `alg` and `use` values, certificates and thumbprints, and members outside the RFCs. Values that should be base64url are checked for padding and the standard alphabet.
-8. **Loading those keys.** Every library that reads JWKs loads each provider's key set, and each key in it on its own. RFC 7517 says a library should skip keys it doesn't understand, so one unusual key shouldn't stop the whole set from loading.
-9. **A real token.** A separate job gets a GitHub Actions OIDC token, and every library verifies it against the JWKS GitHub publishes. Only that job has `id-token: write`, so the freshly installed libraries never run with permission to request tokens.
+   Every hand-built token except the attacks carries a valid signature over its parts exactly as written.
+7. **Repeated names.** Every library tries HS256 tokens that repeat `alg` in the header or `exp` in the payload, with one copy valid and the other wrong. RFC 7515 and RFC 7519 allow rejecting the token or using the last value, and the report shows which one each library does, or whether it uses the first value. An expired token shows which libraries check `exp` at all.
+8. **Nested tokens.** Every library tries, with its normal decode call, an HS256 token with `cty: JWT` whose payload is another HS256 token, one whose inner token has a wrong signature, and one whose inner token is unsigned. A token whose payload isn't JSON shows which libraries hand back any payload as it is.
+9. **JWKS from identity providers.** For the public keys of well-known providers, the report lists the key types and sizes, the `alg` and `use` values, certificates and thumbprints, and members outside the RFCs. Values that should be base64url are checked for padding and the standard alphabet.
+10. **Loading those keys.** Every library that reads JWKs loads each provider's key set, and each key in it on its own. RFC 7517 says a library should skip keys it doesn't understand, so one unusual key shouldn't stop the whole set from loading.
+11. **A real token.** A separate job gets a GitHub Actions OIDC token, and every library verifies it against the JWKS GitHub publishes. Only that job has `id-token: write`, so the freshly installed libraries never run with permission to request tokens.
 
 The report explains why each check matters, with a link to the RFC section behind it, and shows when each installed library version was released.
 

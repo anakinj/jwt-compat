@@ -88,10 +88,14 @@ end
 out << ''
 
 [
-  ['encoding', 'Tokens with other encodings', 'Each library tried to verify a token written in another encoding. Every token carries a valid signature over its parts exactly as written, for HS256, RS256 and ES256.'],
-  ['edge', 'Other edge cases', 'Each library tried to verify tokens that bend other rules. Every token carries a valid signature.']
+  ['attack', 'Known attacks', 'Each library tried to verify tokens forged in ways that have broken JWT libraries before. Every one must be rejected, so here ✅ means the library accepted a forgery.'],
+  ['encoding', 'Tokens with other encodings', 'Each library tried to verify a token written in another way. Every token carries a valid signature over its parts exactly as written, for HS256, RS256 and ES256.'],
+  ['edge', 'Other edge cases', 'Each library tried to verify tokens that bend the rules for headers and claims. Every token carries a valid signature.'],
+  ['signature', 'Unusual signatures', 'Each library tried to verify ECDSA, RSA and PSS signatures written in unusual ways.']
 ].each do |group, title, intro|
   group_variants = variants.select { |_, variant| variant['group'] == group }
+  next if group_variants.empty?
+
   out << "## #{title}"
   out << ''
   out << intro

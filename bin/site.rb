@@ -69,8 +69,10 @@ CHECKS = {
   'producing' => ['Working together', 'Signing', 'Is what each library signs written the way the RFC says?'],
   'algorithms' => ['Working together', 'Verifying', 'Does each library verify a correct JWT for every algorithm it supports?'],
   'cross' => ['Working together', 'Cross-library', 'Does each library verify what all the other libraries sign?'],
-  'encodings' => ['Strictness', 'Encodings', 'What does each library do with padding or standard Base64?'],
-  'edge-cases' => ['Strictness', 'Edge cases', 'How does each library handle `crit`, `alg` in another case, and unusual ECDSA and PSS signatures?'],
+  'attacks' => ['Security', 'Attacks', 'Does each library stop the known ways of forging a JWT?'],
+  'encodings' => ['Strictness', 'Encodings', 'What does each library do with padding, standard Base64, unused bits and line breaks?'],
+  'edge-cases' => ['Strictness', 'Edge cases', 'How does each library handle odd `crit` and `alg` values, a future `nbf`, and invalid UTF-8?'],
+  'signatures' => ['Strictness', 'Signatures', 'Which unusual forms of ECDSA, RSA and PSS signatures does each library accept?'],
   'duplicates' => ['Strictness', 'Duplicates', 'Which value does each library use when a header parameter or claim is repeated?'],
   'nested' => ['Strictness', 'Nesting', 'When one JWT is nested in another, does each library check the inner one?'],
   'real-world' => ['Real-world keys', 'JWKS loading', 'Can each library load the keys identity providers publish, and verify a JWT from GitHub Actions?'],
@@ -240,7 +242,9 @@ def variant_legend(variants, group, shared_why = nil)
   "<dl class=\"variants\">#{items.join}</dl>"
 end
 
-def variant_cell(outcomes, cases, expected)
+# A cell for one variant. `expected` is accepted, rejected or either, and `miss` is how a
+# result other than the expected one is shown: amber for leniency, red for an attack that works.
+def variant_cell(outcomes, cases, expected, miss: 'warn')
   relevant = cases.reject { |item| %w[missing unsupported].include?(outcomes.dig(item['id'], 'status') || 'missing') }
   return td('–', 'na', title: 'Not supported') if relevant.empty?
 
@@ -253,7 +257,8 @@ def variant_cell(outcomes, cases, expected)
                  elsif accepted.empty? then %w[❌ rejected]
                  else ['⚠️', 'mixed']
                  end
-  td(text, status == expected ? 'good' : 'warn', title: details.join("\n"))
+  good = status == expected || (expected == 'either' && status != 'mixed')
+  td(text, good ? 'good' : miss, title: details.join("\n"))
 end
 
 DUPLICATE_CELLS = {
@@ -542,13 +547,18 @@ def run_panels(run, previous, changes, root)
   HTML
 
   [
-    ['encoding', 'encodings', 'Tokens with other encodings', 'Each library tried to verify an HS256, RS256 and ES256 token written in another encoding.'],
-    ['edge', 'edge-cases', 'Other edge cases', 'Each library tried to verify tokens that bend other rules.']
+    ['attack', 'attacks', 'Known attacks', 'Each library tried to verify tokens forged in ways that have broken JWT libraries before. ' \
+                                           'Every one must be rejected, and red marks a library that accepted one.'],
+    ['encoding', 'encodings', 'Tokens with other encodings', 'Each library tried to verify an HS256, RS256 and ES256 token written in another way.'],
+    ['edge', 'edge-cases', 'Other edge cases', 'Each library tried to verify tokens that bend the rules for headers and claims. Every one carries a valid signature.'],
+    ['signature', 'signatures', 'Unusual signatures', 'Each library tried to verify ECDSA, RSA and PSS signatures written in unusual ways.']
   ].each do |group, id, title, description|
     group_variants = variants.select { |_, variant| variant['group'] == group }
+    next if group_variants.empty?
+
     rows = run.fetch('verified').map do |library, outcomes|
       [library_cell(library, versions[library])] + group_variants.map do |variant, definition|
-        variant_cell(outcomes, cases_by_variant.fetch(variant, []), definition['expected'])
+        variant_cell(outcomes, cases_by_variant.fetch(variant, []), definition['expected'], miss: group == 'attack' ? 'bad' : 'warn')
       end
     end
     headers = ['Library'] + group_variants.map { |_, variant| inline(variant['title']) }
@@ -604,7 +614,7 @@ def hero(run)
   <<~HTML
     <section class="hero">
     <h1>Do JWT libraries agree with each other?</h1>
-    <p class="lead">A JWT signed by one library should verify in every other, and one the RFCs call invalid should be rejected everywhere. This project checks whether that holds. Every week it installs the latest release of #{libraries} libraries in #{languages} languages, has each library verify what the others sign, and tries them all on input that bends the rules.</p>
+    <p class="lead">A JWT signed by one library should verify in every other, and one the RFCs call invalid should be rejected everywhere. This project checks whether that holds. Every week it installs the latest release of #{libraries} libraries in #{languages} languages, has each library verify what the others sign, and tries them all on forgeries and on input that bends the rules.</p>
     <div class="points">
     <div class="point header"><h2>Working across languages</h2><p>Services written in different languages pass JWTs between them. When two libraries encode or decode differently, verification fails, often for only one algorithm.</p></div>
     <div class="point payload"><h2>The same answer to odd input</h2><p>When one library accepts what another rejects, two services can reach different decisions on the same request. Each check says what the RFCs require and links the section behind it.</p></div>
