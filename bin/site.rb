@@ -52,6 +52,15 @@ LANGUAGES = {
   'node' => 'Node.js', 'php' => 'PHP', 'python' => 'Python', 'ruby' => 'Ruby', 'rust' => 'Rust', 'swift' => 'Swift'
 }.freeze
 
+# Language logos from Devicon (MIT licence), pinned to one release.
+DEVICON = 'https://cdn.jsdelivr.net/npm/devicon@2.18.0/icons'
+LOGOS = {
+  'c' => 'c/c-original', 'cpp' => 'cplusplus/cplusplus-original', 'dotnet' => 'dotnetcore/dotnetcore-original',
+  'elixir' => 'elixir/elixir-original', 'go' => 'go/go-original', 'java' => 'java/java-original', 'lua' => 'lua/lua-original',
+  'node' => 'nodejs/nodejs-original', 'php' => 'php/php-original', 'python' => 'python/python-original',
+  'ruby' => 'ruby/ruby-original', 'rust' => 'rust/rust-original', 'swift' => 'swift/swift-original'
+}.freeze
+
 REGISTRIES = {
   'npm' => ['npm', 'https://www.npmjs.com/package/%s'],
   'pypi' => ['PyPI', 'https://pypi.org/project/%s/'],
@@ -136,7 +145,7 @@ def layout(title:, root:, body:, current: nil, head: '')
     #{body}
     </main>
     <footer class="site">
-    <p>Generated from the <a href="https://github.com/#{REPOSITORY}/actions/workflows/interop.yml">Interop workflow</a>. Every run installs the latest release of each library.</p>
+    <p>Generated from the <a href="https://github.com/#{REPOSITORY}/actions/workflows/interop.yml">Interop workflow</a>. Every run installs the latest release of each library. Language logos from <a href="https://devicon.dev">Devicon</a>.</p>
     </footer>
     <script>
     #{SCRIPT.strip}
@@ -226,8 +235,19 @@ def mark(status, words = nil, title: nil)
 end
 
 def language(id, library = nil)
-  key = library&.fetch('language', nil) || id.split('/', 2).first
+  key = language_key(id, library)
   LANGUAGES.fetch(key, key)
+end
+
+def language_key(id, library = nil)
+  library&.fetch('language', nil) || id.split('/', 2).first
+end
+
+# The logo of a library's language. `alt` is empty where the language is already written next to it.
+def logo(key, size, alt: LANGUAGES.fetch(key, key))
+  return '' unless LOGOS.key?(key)
+
+  "<img class=\"logo\" src=\"#{DEVICON}/#{LOGOS[key]}.svg\" alt=\"#{h(alt)}\" width=\"#{size}\" height=\"#{size}\" loading=\"lazy\" decoding=\"async\">"
 end
 
 def library_name(id, library = nil)
@@ -244,7 +264,8 @@ def library_cell(id, library)
   name = h(library_name(id, library)).gsub(%r{([./])}, '\1<wbr>')
   name = url ? "<a class=\"name\" href=\"#{h(url)}\">#{name}</a>" : "<span class=\"name\">#{name}</span>"
   details = [language(id, library), library&.fetch('version', nil), library&.fetch('released', nil)].compact.map { |part| h(part) }.join(' · ')
-  "<th scope=\"row\" data-library=\"#{h(id)}\" data-search=\"#{h(search_text(id, library))}\">#{name}<span class=\"version\">#{details}</span></th>"
+  "<th scope=\"row\" data-library=\"#{h(id)}\" data-search=\"#{h(search_text(id, library))}\">" \
+    "<span class=\"library-name\">#{logo(language_key(id, library), 16)}#{name}</span><span class=\"version\">#{details}</span></th>"
 end
 
 def expectation(variant)
@@ -784,7 +805,7 @@ def libraries_page(run, panels)
     end
     <<~HTML
       <section class="language" data-group>
-      <h2>#{h(name)} <span class="count">#{libraries.size}</span></h2>
+      <h2>#{logo(language_key(libraries.first['id'], libraries.first), 24, alt: '')}#{h(name)} <span class="count">#{libraries.size}</span></h2>
       <div class="libraries">#{cards.join}</div>
       </section>
     HTML
