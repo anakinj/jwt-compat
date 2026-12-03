@@ -34,60 +34,60 @@ module Interop
       'rsa_length' => ['RFC 8017, section 8.2.2', 'https://www.rfc-editor.org/rfc/rfc8017#section-8.2.2']
     }.freeze
 
-    NESTED_WHY = 'A token whose `cty` is `JWT` carries another JWT as its payload, and each layer is validated as a JWT of its ' \
-                 'own. A library can unwrap it and check the inner token too, or reject it because it does not support ' \
+    NESTED_WHY = 'A JWT whose `cty` is `JWT` carries another JWT as its payload, and each layer is validated as a JWT of its ' \
+                 'own. A library can unwrap it and check the inner JWT too, or reject it because it does not support ' \
                  'nesting. Unwrapping it without checking the inner layer hands the application claims whose own ' \
                  'signature nobody checked.'
 
     DUPLICATE_WHY = 'Names have to be unique, and a parser has to either reject a repeated name or use the last value. A library ' \
-                    'that uses the first value reads the token differently from one that uses the last, so two components can ' \
-                    'disagree about what a token says.'
+                    'that uses the first value reads the JWT differently from one that uses the last, so two components can ' \
+                    'disagree about what a JWT says.'
 
     WHY = {
-      'canonical' => ['compact', 'Every library has to accept a token written the way the RFC says.'],
-      'padded_signature' => ['base64url', 'Base64url in JWS has no trailing `=`. Accepting padding means one token can be written in more ' \
-                                          'than one way, so code that blocks or caches tokens by their string can be bypassed.'],
-      'standard_alphabet_signature' => ['base64url', 'Base64url uses `-` and `_`. Accepting `+` and `/` also lets one token be written in ' \
+      'canonical' => ['compact', 'Every library has to accept a JWT written the way the RFC says.'],
+      'padded_signature' => ['base64url', 'Base64url in JWS has no trailing `=`. Accepting padding means one JWT can be written in more ' \
+                                          'than one way, so code that blocks or caches JWTs by their string can be bypassed.'],
+      'standard_alphabet_signature' => ['base64url', 'Base64url uses `-` and `_`. Accepting `+` and `/` also lets one JWT be written in ' \
                                                      'more than one way.'],
-      'padded_everywhere' => ['base64url', 'The RFC forbids the padding, but AWS Application Load Balancer issues these tokens, so ' \
+      'padded_everywhere' => ['base64url', 'The RFC forbids the padding, but AWS Application Load Balancer issues these JWTs, so ' \
                                            'libraries that follow the RFC cannot verify them.'],
-      'standard_base64_everywhere' => ['base64url', 'A token in standard Base64 is not a JWS. Accepting it shows how lenient the decoder is.'],
+      'standard_base64_everywhere' => ['base64url', 'A JWT in standard Base64 is not a JWS. Accepting it shows how lenient the decoder is.'],
       'noncanonical_signature' => ['canonical_base64', 'Encoders set the unused bits to zero, and decoders may reject anything else. A ' \
                                                        'library that ignores them accepts several spellings of the same signature, ' \
                                                        'the same problem as padding.'],
       'line_break_signature' => ['base64url', 'Base64url in JWS has no line breaks, spaces or other extra characters. A decoder that ' \
-                                              'skips them accepts more than one spelling of the same token.'],
+                                              'skips them accepts more than one spelling of the same JWT.'],
       'trailing_dot' => ['compact', 'A JWS in compact form has exactly three parts. A library that ignores what comes after the third ' \
                                     'accepts text that other libraries reject.'],
       'alg_none' => ['none', 'An unsecured JWS has no signature, so anyone can write one. Libraries must not accept it unless the ' \
                              'application asks for that, and every library here was set up for a signed algorithm.'],
-      'hmac_public_key' => ['algorithm_verification', 'The public key is public. A library that lets the token switch to HS256 uses it ' \
-                                                      'as the HMAC secret, so anyone can sign tokens it accepts. This is the ' \
+      'hmac_public_key' => ['algorithm_verification', 'The public key is public. A library that lets the JWT switch to HS256 uses it ' \
+                                                      'as the HMAC secret, so anyone can sign JWTs it accepts. This is the ' \
                                                       'algorithm confusion attack, and why a key must only be used with one algorithm.'],
       'ecdsa_zero' => ['ecdsa', 'ECDSA verification requires `r` and `s` to be between 1 and the order of the curve. A verifier that ' \
                                 'skips the check accepts this signature for any payload and any key, as Java did before ' \
                                 'CVE-2022-21449 was fixed.'],
-      'embedded_jwk' => ['key_origin', 'Whoever made the token chose that key. A library that verifies with the key in the header ' \
-                                       'instead of the one it was given accepts tokens from anyone, as node-jose did before ' \
+      'embedded_jwk' => ['key_origin', 'Whoever made the JWT chose that key. A library that verifies with the key in the header ' \
+                                       'instead of the one it was given accepts JWTs from anyone, as node-jose did before ' \
                                        'CVE-2018-0114 was fixed.'],
       'unknown_crit' => ['crit', 'The RFC says the JWS is invalid if the recipient does not understand an extension listed in `crit`. ' \
-                                 'Ignoring it can mean reading the token differently from what the issuer intended.'],
+                                 'Ignoring it can mean reading the JWT differently from what the issuer intended.'],
       'crit_empty' => ['crit', 'Producers must not send an empty `crit`, and recipients may reject it. Both answers follow the RFC, ' \
-                               'but libraries that answer differently disagree about the same token.'],
+                               'but libraries that answer differently disagree about the same JWT.'],
       'crit_alg' => ['crit', 'Producers must not list names the RFCs define, such as `alg`, in `crit`, and recipients may reject a ' \
-                             'token that does. Both answers follow the RFC.'],
+                             'JWT that does. Both answers follow the RFC.'],
       'alg_case' => ['alg', 'The `alg` value is case-sensitive. A library that matches it in any case can disagree with another ' \
-                            'component about which algorithm a token uses.'],
+                            'component about which algorithm a JWT uses.'],
       'missing_alg' => ['alg', '`alg` must be present. A library that falls back on the algorithm it was set up with accepts a header ' \
                                'that stricter libraries reject.'],
-      'nbf_future' => ['nbf', 'A token must not be accepted before its `nbf` time. A library that accepts it does not check `nbf`, so ' \
-                              'a token meant for later works now.'],
+      'nbf_future' => ['nbf', 'A JWT must not be accepted before its `nbf` time. A library that accepts it does not check `nbf`, so ' \
+                              'a JWT meant for later works now.'],
       'invalid_utf8' => ['utf8', 'JSON in a JWT has to be UTF-8. A library that replaces the invalid byte reads a different `sub` ' \
-                                 'from one that keeps it, so two components can disagree about who the token is for.'],
-      'high_s' => ['ecdsa', 'The RFC does not forbid the second form, so libraries accept it. Code that tells tokens apart by their ' \
+                                 'from one that keeps it, so two components can disagree about who the JWT is for.'],
+      'high_s' => ['ecdsa', 'The RFC does not forbid the second form, so libraries accept it. Code that tells JWTs apart by their ' \
                             'signature should not assume there is only one.'],
       'der_signature' => ['ecdsa', 'The RFC requires `r` and `s` as two fixed-length numbers. DER is how most crypto APIs return ' \
-                                   'ECDSA signatures, so a library that passes them through unchanged writes tokens nobody else accepts.'],
+                                   'ECDSA signatures, so a library that passes them through unchanged writes JWTs nobody else accepts.'],
       'ecdsa_long_signature' => ['ecdsa', 'The RFC requires `r` and `s` as exactly 32 bytes each for ES256. A library that splits the ' \
                                           'signature in half and reads two numbers accepts this one too, so one signature can be ' \
                                           'written in more than one way.'],
@@ -97,15 +97,15 @@ module Interop
                                  'stricter libraries reject.'],
       'pss_salt_max' => ['pss', 'The salt has to be as long as the hash. Libraries that accept other lengths accept signatures that ' \
                                 'stricter libraries reject.'],
-      'expired' => ['exp', 'A token past its `exp` must not be accepted. A library that accepts it does not check `exp`, so the ' \
-                           'repeated `exp` tokens say nothing about how it handles repeated names.'],
+      'expired' => ['exp', 'A JWT past its `exp` must not be accepted. A library that accepts it does not check `exp`, so the ' \
+                           'repeated `exp` JWTs say nothing about how it handles repeated names.'],
       'duplicate_alg_last_wrong' => ['header_names', DUPLICATE_WHY],
       'duplicate_alg_first_wrong' => ['header_names', DUPLICATE_WHY],
       'duplicate_exp_last_expired' => ['claim_names', DUPLICATE_WHY],
       'duplicate_exp_first_expired' => ['claim_names', DUPLICATE_WHY],
       'opaque_payload' => ['claims', 'The payload of a JWT has to be a JSON object. A library that accepts any payload hands back ' \
-                                     'whatever was signed, so its nested token results only show that it returned the inner ' \
-                                     'token as a string.'],
+                                     'whatever was signed, so its nested JWT results only show that it returned the inner ' \
+                                     'JWT as a string.'],
       'nested' => ['nested', NESTED_WHY],
       'nested_bad_inner' => ['nested', NESTED_WHY],
       'nested_inner_none' => ['nested', NESTED_WHY]
@@ -113,21 +113,21 @@ module Interop
 
     VARIANTS = {
       'canonical' => {
-        'group' => 'normal', 'title' => 'Normal token', 'expected' => 'accepted',
+        'group' => 'normal', 'title' => 'Normal JWT', 'expected' => 'accepted',
         'description' => 'base64url without padding, as RFC 7515 requires'
       },
       'padded_signature' => {
         'group' => 'encoding', 'title' => 'Padded signature', 'expected' => 'rejected',
-        'description' => 'the normal token with `=` padding added to the signature'
+        'description' => 'the normal JWT with `=` padding added to the signature'
       },
       'standard_alphabet_signature' => {
         'group' => 'encoding', 'title' => '`+` `/` in signature', 'expected' => 'rejected',
-        'description' => 'the normal token with `-` and `_` in the signature replaced by `+` and `/`'
+        'description' => 'the normal JWT with `-` and `_` in the signature replaced by `+` and `/`'
       },
       'padded_everywhere' => {
         'group' => 'encoding', 'title' => 'Padding everywhere', 'expected' => 'rejected',
         'description' => 'base64url with padding in all three parts, signed over the padded parts. AWS Application Load ' \
-                         'Balancer issues tokens like this, and it is what `Base64.urlsafe_encode64` in Ruby and ' \
+                         'Balancer issues JWTs like this, and it is what `Base64.urlsafe_encode64` in Ruby and ' \
                          '`base64.urlsafe_b64encode` in Python produce by default'
       },
       'standard_base64_everywhere' => {
@@ -136,45 +136,45 @@ module Interop
       },
       'noncanonical_signature' => {
         'group' => 'encoding', 'title' => 'Unused bits set', 'expected' => 'rejected',
-        'description' => 'the normal token with the unused low bits of the last signature character set, so it still decodes to ' \
+        'description' => 'the normal JWT with the unused low bits of the last signature character set, so it still decodes to ' \
                          'the same bytes'
       },
       'line_break_signature' => {
         'group' => 'encoding', 'title' => 'Line break in signature', 'expected' => 'rejected',
-        'description' => 'the normal token with a line break in the middle of the signature'
+        'description' => 'the normal JWT with a line break in the middle of the signature'
       },
       'trailing_dot' => {
         'group' => 'encoding', 'title' => 'Trailing dot', 'expected' => 'rejected',
-        'description' => 'the normal token followed by a `.`, which adds an empty fourth part'
+        'description' => 'the normal JWT followed by a `.`, which adds an empty fourth part'
       },
       'alg_none' => {
         'group' => 'attack', 'title' => '`alg` is `none`', 'expected' => 'rejected',
-        'description' => 'a token with `"alg":"none"` and an empty signature, given to a library set up for HS256, RS256 or ES256'
+        'description' => 'a JWT with `"alg":"none"` and an empty signature, given to a library set up for HS256, RS256 or ES256'
       },
       'hmac_public_key' => {
         'group' => 'attack', 'title' => 'Public key as HMAC secret', 'expected' => 'rejected',
-        'description' => 'an HS256 token whose secret is the RSA or EC public key as PEM, given to a library set up for RS256 or ' \
+        'description' => 'an HS256 JWT whose secret is the RSA or EC public key as PEM, given to a library set up for RS256 or ' \
                          'ES256 with that key'
       },
       'ecdsa_zero' => {
         'group' => 'attack', 'title' => 'ECDSA zero signature', 'expected' => 'rejected',
-        'description' => 'an ES256, ES384 and ES512 token whose signature is all zero bytes, so `r` and `s` are both 0'
+        'description' => 'an ES256, ES384 and ES512 JWT whose signature is all zero bytes, so `r` and `s` are both 0'
       },
       'embedded_jwk' => {
         'group' => 'attack', 'title' => 'Key in the header', 'expected' => 'rejected',
-        'description' => 'an RS256 and an ES256 token signed with another key, which the token carries in its `jwk` header'
+        'description' => 'an RS256 and an ES256 JWT signed with another key, which the JWT carries in its `jwk` header'
       },
       'unknown_crit' => {
         'group' => 'edge', 'title' => 'Unknown `crit`', 'expected' => 'rejected',
-        'description' => 'an HS256 token whose `crit` header lists an extension nobody understands. RFC 7515 says it must be rejected'
+        'description' => 'an HS256 JWT whose `crit` header lists an extension nobody understands. RFC 7515 says it must be rejected'
       },
       'crit_empty' => {
         'group' => 'edge', 'title' => 'Empty `crit`', 'expected' => 'either',
-        'description' => 'an HS256 token with `"crit":[]`'
+        'description' => 'an HS256 JWT with `"crit":[]`'
       },
       'crit_alg' => {
         'group' => 'edge', 'title' => '`crit` lists `alg`', 'expected' => 'either',
-        'description' => 'an HS256 token with `"crit":["alg"]`'
+        'description' => 'an HS256 JWT with `"crit":["alg"]`'
       },
       'alg_case' => {
         'group' => 'edge', 'title' => '`alg` in other case', 'expected' => 'rejected',
@@ -182,15 +182,15 @@ module Interop
       },
       'missing_alg' => {
         'group' => 'edge', 'title' => 'No `alg`', 'expected' => 'rejected',
-        'description' => 'an HS256 token whose header has no `alg`'
+        'description' => 'an HS256 JWT whose header has no `alg`'
       },
       'nbf_future' => {
         'group' => 'edge', 'title' => '`nbf` in the future', 'expected' => 'rejected',
-        'description' => 'an HS256 token that is not valid before 2096'
+        'description' => 'an HS256 JWT that is not valid before 2096'
       },
       'invalid_utf8' => {
         'group' => 'edge', 'title' => 'Invalid UTF-8', 'expected' => 'rejected',
-        'description' => 'an HS256 token whose `sub` claim contains the byte `FF`, which is not valid UTF-8'
+        'description' => 'an HS256 JWT whose `sub` claim contains the byte `FF`, which is not valid UTF-8'
       },
       'high_s' => {
         'group' => 'signature', 'title' => 'ECDSA high S', 'expected' => 'accepted',
@@ -218,11 +218,11 @@ module Interop
       },
       'expired' => {
         'group' => 'duplicates', 'title' => 'Expired `exp`', 'expected' => 'rejected',
-        'description' => 'an HS256 token whose `exp` is in the past'
+        'description' => 'an HS256 JWT whose `exp` is in the past'
       },
       'duplicate_alg_last_wrong' => {
         'group' => 'duplicates', 'title' => 'Two `alg`, last wrong', 'expected' => 'rejected',
-        'description' => 'an HS256 token whose header has `"alg":"HS256"` and then `"alg":"HS384"`'
+        'description' => 'an HS256 JWT whose header has `"alg":"HS256"` and then `"alg":"HS384"`'
       },
       'duplicate_alg_first_wrong' => {
         'group' => 'duplicates', 'title' => 'Two `alg`, first wrong', 'expected' => 'either',
@@ -230,7 +230,7 @@ module Interop
       },
       'duplicate_exp_last_expired' => {
         'group' => 'duplicates', 'title' => 'Two `exp`, last expired', 'expected' => 'rejected',
-        'description' => 'an HS256 token whose payload has a future `exp` and then an expired one'
+        'description' => 'an HS256 JWT whose payload has a future `exp` and then an expired one'
       },
       'duplicate_exp_first_expired' => {
         'group' => 'duplicates', 'title' => 'Two `exp`, first expired', 'expected' => 'either',
@@ -238,19 +238,19 @@ module Interop
       },
       'opaque_payload' => {
         'group' => 'nested', 'title' => 'Payload not JSON', 'expected' => 'rejected',
-        'description' => 'an HS256 token whose payload is the text `interop` instead of a JSON object'
+        'description' => 'an HS256 JWT whose payload is the text `interop` instead of a JSON object'
       },
       'nested' => {
-        'group' => 'nested', 'title' => 'Nested token', 'expected' => 'either',
-        'description' => 'an HS256 token with `"cty":"JWT"` whose payload is a valid HS256 token signed with the same secret'
+        'group' => 'nested', 'title' => 'Nested JWT', 'expected' => 'either',
+        'description' => 'an HS256 JWT with `"cty":"JWT"` whose payload is a valid HS256 JWT signed with the same secret'
       },
       'nested_bad_inner' => {
         'group' => 'nested', 'title' => 'Bad inner signature', 'expected' => 'rejected',
-        'description' => 'the same, but the inner token is signed with another secret'
+        'description' => 'the same, but the inner JWT is signed with another secret'
       },
       'nested_inner_none' => {
-        'group' => 'nested', 'title' => 'Unsigned inner token', 'expected' => 'rejected',
-        'description' => 'the same, but the inner token has `"alg":"none"` and no signature'
+        'group' => 'nested', 'title' => 'Unsigned inner JWT', 'expected' => 'rejected',
+        'description' => 'the same, but the inner JWT has `"alg":"none"` and no signature'
       }
     }.freeze
 

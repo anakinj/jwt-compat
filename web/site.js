@@ -192,5 +192,8 @@
     count.textContent = terms.length ? `${shown.size} of ${total} libraries` : '';
   };
   input.addEventListener('input', apply);
+  // The libraries page links to a check with ?library=<id>, to show just that library.
+  const preset = new URLSearchParams(location.search).get('library');
+  if (preset) input.value = preset;
   if (input.value) apply();
 })();
