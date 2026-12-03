@@ -138,7 +138,7 @@ def layout(title:, root:, body:, current: nil, head: '')
     </head>
     <body>
     <header class="site">
-    <a class="brand" href="#{root}index.html" aria-label="jwtcompat.dev"><span class="part header">jwt</span><span class="dot">.</span><span class="part payload">compat</span><span class="dot">.</span><span class="part signature">dev</span></a>
+    <a class="brand" href="#{root}index.html" aria-label="jwtcompat.dev"><span class="part header">jwt</span><span class="part payload">compat</span><span class="dot">.</span><span class="part signature">dev</span></a>
     <nav>#{links.join}<a href="https://github.com/#{REPOSITORY}">Source</a></nav>
     </header>
     <main>
