@@ -61,7 +61,7 @@ The latest release of each library is installed on every run.
 
 ## Results
 
-The results are published at [jwt-interop.antman.dev](https://jwt-interop.antman.dev). The front page says what the project does, sums up the latest run in a few sentences, gives each check a tab, and lists every earlier run. The Libraries page lists each library with its package and the checks where it did not do what the RFCs require. Each run shows what changed since the one before: library versions, how libraries behave, and the keys identity providers publish.
+The results are published at [jwtcompat.dev](https://jwtcompat.dev). The front page says what the project does, sums up the latest run in a few sentences, gives each check a tab, and lists every earlier run. The Libraries page lists each library with its package and the checks where it did not do what the RFCs require. Each run shows what changed since the one before: library versions, how libraries behave, and the keys identity providers publish.
 
 The [Interop workflow](../../actions/workflows/interop.yml) runs every Monday and on every push. After a run on `main`, it adds the run's `results.json` to the [`results`](../../tree/results) branch and rebuilds the site from all recorded runs with `bin/site.rb`. Each run's summary also shows the report, and the report is attached to the run as `REPORT.md` and `results.json`.
 
