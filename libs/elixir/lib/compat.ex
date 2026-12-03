@@ -1,4 +1,4 @@
-defmodule Interop do
+defmodule Compat do
   @algorithms ~w(HS256 RS256 PS256 ES256 ES384 ES512 EdDSA)
 
   def main([mode, work]) do

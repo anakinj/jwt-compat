@@ -1,6 +1,6 @@
 {
-    "name": "anakinj/jwt-interop-php",
-    "description": "PHP runner for the JWT interop tests",
+    "name": "anakinj/jwt-compat-php",
+    "description": "PHP runner for the JWT compat tests",
     "type": "project",
     "license": "MIT",
     "require": {

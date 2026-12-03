@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require 'json'
-require_relative '../lib/interop/libraries'
-require_relative '../lib/interop/results'
+require_relative '../lib/compat/libraries'
+require_relative '../lib/compat/results'
 
 results = JSON.parse(File.read(ARGV.fetch(0, 'work/results.json')))
 
@@ -11,12 +11,12 @@ def cell(text)
 end
 
 def library(id)
-  url = Interop::LIBRARY_URLS[id]
+  url = Compat::LIBRARY_URLS[id]
   url ? "[#{id}](#{url})" : id
 end
 
 def why(text, rfc = nil)
-  label, url = Interop::Results::RFC[rfc] if rfc
+  label, url = Compat::Results::RFC[rfc] if rfc
   "> **Why:** #{text}#{url ? " [#{label}](#{url})" : ''}"
 end
 
@@ -101,7 +101,7 @@ out << ''
   out << intro
   out << ''
   group_variants.each do |key, variant|
-    definition = variant['why'] ? variant : variant.merge(Interop::Results.why(key))
+    definition = variant['why'] ? variant : variant.merge(Compat::Results.why(key))
     reference = definition['reference'] ? " [#{definition.dig('reference', 'label')}](#{definition.dig('reference', 'url')})" : ''
     out << "- **#{variant['title']}:** #{variant['description']}.#{definition['why'] ? " *Why:* #{definition['why']}#{reference}" : ''}"
   end
@@ -143,16 +143,16 @@ unless duplicate_variants.empty?
   out << ''
   out << 'Each library tried HS256 tokens that repeat a header parameter or a claim. One copy is valid and the other is wrong, so the result shows which copy the library used.'
   out << ''
-  header_label, header_url = Interop::Results::RFC.fetch('header_names')
-  claim_label, claim_url = Interop::Results::RFC.fetch('claim_names')
-  out << "> **Why:** #{Interop::Results::DUPLICATE_WHY} [#{header_label}](#{header_url}), [#{claim_label}](#{claim_url})"
+  header_label, header_url = Compat::Results::RFC.fetch('header_names')
+  claim_label, claim_url = Compat::Results::RFC.fetch('claim_names')
+  out << "> **Why:** #{Compat::Results::DUPLICATE_WHY} [#{header_label}](#{header_url}), [#{claim_label}](#{claim_url})"
   out << ''
   duplicate_variants.each { |_, variant| out << "- **#{variant['title']}:** #{variant['description']}." }
   out << ''
   out << '| Library | Header: two `alg` | Payload: two `exp` |'
   out << '| --- | --- | --- |'
   results.fetch('verified').each do |id, outcomes|
-    cells = %w[header payload].map { |part| words.fetch(Interop::Results.duplicate_handling(outcomes, cases_by_variant, part)) }
+    cells = %w[header payload].map { |part| words.fetch(Compat::Results.duplicate_handling(outcomes, cases_by_variant, part)) }
     out << "| #{library(id)} | #{cells.join(' | ')} |"
   end
   out << ''
@@ -166,14 +166,14 @@ unless nested_variants.empty?
   out << ''
   out << 'Each library tried, with its normal decode call, HS256 tokens that carry another HS256 token as their payload.'
   out << ''
-  out << why(Interop::Results::NESTED_WHY, 'nested')
+  out << why(Compat::Results::NESTED_WHY, 'nested')
   out << ''
   nested_variants.each { |_, variant| out << "- **#{variant['title']}:** #{variant['description']}." }
   out << ''
   out << '| Library | Nested token | Payload not JSON |'
   out << '| --- | --- | --- |'
   results.fetch('verified').each do |id, outcomes|
-    handling = words.fetch(Interop::Results.nested_handling(outcomes, cases_by_variant))
+    handling = words.fetch(Compat::Results.nested_handling(outcomes, cases_by_variant))
     out << "| #{library(id)} | #{handling} | #{outcome(outcomes, cases_by_variant.fetch('opaque_payload', []))} |"
   end
   out << ''

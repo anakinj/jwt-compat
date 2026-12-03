@@ -1,1 +1,1 @@
-Interop.main(System.argv())
+Compat.main(System.argv())

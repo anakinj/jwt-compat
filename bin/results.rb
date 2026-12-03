@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../lib/interop/results'
+require_relative '../lib/compat/results'
 
 work = ARGV.fetch(0, 'work')
 output = ARGV.fetch(1, File.join(work, 'results.json'))
@@ -14,5 +14,5 @@ run = {
 
 generated_at = ENV['RESULTS_GENERATED_AT'] ? Time.iso8601(ENV.fetch('RESULTS_GENERATED_AT')).utc : Time.now.utc
 
-File.write(output, JSON.pretty_generate(Interop::Results.build(work, run: run, generated_at: generated_at)))
+File.write(output, JSON.pretty_generate(Compat::Results.build(work, run: run, generated_at: generated_at)))
 puts "Wrote #{output}"

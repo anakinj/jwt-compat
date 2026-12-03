@@ -1,5 +1,5 @@
 ---
-name: Interop
+name: JWT compat
 
 "on":
   push:

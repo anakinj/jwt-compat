@@ -6,7 +6,7 @@ require 'time'
 require 'uri'
 require_relative 'libraries'
 
-module Interop
+module Compat
   # Looks up when each installed library version was published
   module Releases
     class << self

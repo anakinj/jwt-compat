@@ -102,7 +102,7 @@ static void github(const value& token) {
 
 int main(int argc, char** argv) {
   if (argc < 3) {
-    std::cerr << "Usage: jwt-interop <produce|verify|keys> <work>\n";
+    std::cerr << "Usage: jwt-compat <produce|verify|keys> <work>\n";
     return 1;
   }
   std::string mode = argv[1];

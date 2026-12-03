@@ -1,8 +1,8 @@
-defmodule Interop.MixProject do
+defmodule Compat.MixProject do
   use Mix.Project
 
   def project do
-    [app: :interop, version: "0.1.0", elixir: "~> 1.14", deps: deps()]
+    [app: :compat, version: "0.1.0", elixir: "~> 1.14", deps: deps()]
   end
 
   def application do

@@ -1,5 +1,5 @@
 {
-  "name": "jwt-interop-node",
+  "name": "jwt-compat-node",
   "private": true,
   "type": "module",
   "dependencies": {

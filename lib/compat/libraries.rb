@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Interop
+module Compat
   # Where each library's source lives, and where its releases are published
   LIBRARIES = {
     'c/libjwt' => { 'url' => 'https://github.com/benmcollins/libjwt', 'registry' => 'github', 'package' => 'benmcollins/libjwt' },

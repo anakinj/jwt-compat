@@ -30,7 +30,7 @@ case $language in
     cmake --build deps/libjwt/build --parallel
     cmake --install deps/libjwt/build
     mkdir -p build
-    cc -O2 -std=gnu11 -o build/jwt-interop main.c -I deps/prefix/include -L deps/prefix/lib -ljwt -ljansson \
+    cc -O2 -std=gnu11 -o build/jwt-compat main.c -I deps/prefix/include -L deps/prefix/lib -ljwt -ljansson \
       -Wl,-rpath,"$PWD/deps/prefix/lib" -DLIBJWT_VERSION="\"${tag#v}\"" ;;
   elixir)
     mix local.hex --force --if-missing
@@ -42,7 +42,7 @@ case $language in
     rm -rf deps/lua-resty-jwt
     git clone --quiet --depth 1 --branch "$tag" https://github.com/cdbattags/lua-resty-jwt deps/lua-resty-jwt
     echo "${tag#v}" > deps/version
-    docker build --quiet --tag jwt-interop-lua . ;;
+    docker build --quiet --tag jwt-compat-lua . ;;
   cpp)
     tag=$(latest_tag https://github.com/Thalhammer/jwt-cpp)
     rm -rf deps/jwt-cpp

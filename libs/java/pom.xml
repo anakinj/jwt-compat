@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>io.github.anakinj</groupId>
-  <artifactId>jwt-interop</artifactId>
+  <artifactId>jwt-compat</artifactId>
   <version>0.1.0</version>
 
   <properties>
@@ -86,7 +86,7 @@
         <artifactId>exec-maven-plugin</artifactId>
         <version>3.5.0</version>
         <configuration>
-          <mainClass>Interop</mainClass>
+          <mainClass>Compat</mainClass>
           <systemProperties>
             <systemProperty>
               <key>version.jjwt</key>

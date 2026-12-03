@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Interop
+module Compat
   # Compares two runs and lists what changed between them
   module Changes
     class << self

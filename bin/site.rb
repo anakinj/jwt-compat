@@ -4,10 +4,10 @@ require 'cgi'
 require 'json'
 require 'fileutils'
 require 'time'
-require_relative '../lib/interop/changes'
-require_relative '../lib/interop/libraries'
-require_relative '../lib/interop/releases'
-require_relative '../lib/interop/results'
+require_relative '../lib/compat/changes'
+require_relative '../lib/compat/libraries'
+require_relative '../lib/compat/releases'
+require_relative '../lib/compat/results'
 
 history = ARGV.fetch(0, 'history')
 output = ARGV.fetch(1, '_site')
@@ -19,7 +19,7 @@ runs = Dir[File.join(history, 'runs', '*.json')].map { |path| JSON.parse(File.re
                                                 .sort_by { |run| run['generated_at'] }
 abort "No runs found in #{history}/runs" if runs.empty?
 
-release_dates = Hash.new { |cache, (id, version)| cache[[id, version]] = Interop::Releases.date(id, version) }
+release_dates = Hash.new { |cache, (id, version)| cache[[id, version]] = Compat::Releases.date(id, version) }
 runs.each do |run|
   run.fetch('libraries').each { |library| library['released'] ||= release_dates[[library['id'], library['version']]] }
 end
@@ -101,7 +101,7 @@ end
 
 def why(text, *rfcs)
   links = rfcs.filter_map do |rfc|
-    label, url = Interop::Results::RFC[rfc]
+    label, url = Compat::Results::RFC[rfc]
     url && "<a href=\"#{h(url)}\">#{h(label)}</a>"
   end
   "<p class=\"why\"><strong>Why it matters:</strong> #{inline(text)}#{links.empty? ? '' : " #{links.join(', ')}"}</p>"
@@ -145,7 +145,7 @@ def layout(title:, root:, body:, current: nil, head: '')
     #{body}
     </main>
     <footer class="site">
-    <p>Generated from the <a href="https://github.com/#{REPOSITORY}/actions/workflows/interop.yml">Interop workflow</a>. Every run installs the latest release of each library. Language logos from <a href="https://devicon.dev">Devicon</a>.</p>
+    <p>Generated from the <a href="https://github.com/#{REPOSITORY}/actions/workflows/compat.yml">JWT compat workflow</a>. Every run installs the latest release of each library. Language logos from <a href="https://devicon.dev">Devicon</a>.</p>
     </footer>
     <script>
     #{SCRIPT.strip}
@@ -259,7 +259,7 @@ def search_text(id, library = nil)
 end
 
 def library_cell(id, library)
-  url = Interop::LIBRARY_URLS[id]
+  url = Compat::LIBRARY_URLS[id]
   # Long names like System.IdentityModel.Tokens.Jwt may wrap after a dot or a slash on a phone.
   name = h(library_name(id, library)).gsub(%r{([./])}, '\1<wbr>')
   name = url ? "<a class=\"name\" href=\"#{h(url)}\">#{name}</a>" : "<span class=\"name\">#{name}</span>"
@@ -280,10 +280,10 @@ def variant_legend(variants, keys, shared_why = nil)
   items = keys.filter_map do |key|
     next unless (variant = variants[key])
 
-    definition = variant['why'] ? variant : variant.merge(Interop::Results.why(key))
+    definition = variant['why'] ? variant : variant.merge(Compat::Results.why(key))
     # A reason shared by the whole group is shown once above it. Runs recorded earlier
     # carry older wording, so this goes by the current definitions.
-    note = shared_why && Interop::Results::WHY.dig(key, 1) == shared_why ? '' : " #{reference(definition)}"
+    note = shared_why && Compat::Results::WHY.dig(key, 1) == shared_why ? '' : " #{reference(definition)}"
     "<div><dt>#{inline(variant['title'])}</dt><dd>#{inline(variant['description'])}. <strong>#{expectation(variant)}</strong>#{note}</dd></div>"
   end
   "<dl class=\"variants\">#{items.join}</dl>"
@@ -393,8 +393,8 @@ DUPLICATE_CELLS = {
 }.freeze
 
 def duplicate_cell(outcomes, cases_by_variant, variants, part)
-  status, words, summary = DUPLICATE_CELLS.fetch(Interop::Results.duplicate_handling(outcomes, cases_by_variant, part))
-  details = [summary.delete('`')] + Interop::Results::DUPLICATES.fetch(part).values.flat_map do |variant|
+  status, words, summary = DUPLICATE_CELLS.fetch(Compat::Results.duplicate_handling(outcomes, cases_by_variant, part))
+  details = [summary.delete('`')] + Compat::Results::DUPLICATES.fetch(part).values.flat_map do |variant|
     cases_by_variant.fetch(variant, []).map do |item|
       outcome = outcomes[item['id']] || { 'status' => 'missing' }
       "#{variants.dig(variant, 'title').to_s.delete('`')}: #{outcome['status']}#{outcome['error'] ? " (#{outcome['error']})" : ''}"
@@ -415,7 +415,7 @@ NESTED_CELLS = {
 NESTED_ORDER = %w[nested nested_bad_inner nested_inner_none opaque_payload].freeze
 
 def nested_cell(outcomes, cases_by_variant, variants)
-  status, words, summary = NESTED_CELLS.fetch(Interop::Results.nested_handling(outcomes, cases_by_variant))
+  status, words, summary = NESTED_CELLS.fetch(Compat::Results.nested_handling(outcomes, cases_by_variant))
   details = [summary] + NESTED_ORDER.first(3).flat_map do |variant|
     cases_by_variant.fetch(variant, []).map do |item|
       outcome = outcomes[item['id']] || { 'status' => 'missing' }
@@ -452,14 +452,14 @@ def edge_cases_panel(run, ids, variants, cases_by_variant, versions)
   if duplicates
     parts << '<h4>Repeated names</h4>'
     parts << '<p>Two HS256 JWTs repeat <code>alg</code> in the header and two repeat <code>exp</code> in the payload, with one copy valid and the other wrong, so the result shows which copy the library used. An expired JWT shows which libraries check <code>exp</code> at all.</p>'
-    parts << why(Interop::Results::DUPLICATE_WHY, 'header_names', 'claim_names')
-    parts << variant_legend(variants, variants.select { |_, variant| variant['group'] == 'duplicates' }.keys, Interop::Results::DUPLICATE_WHY)
+    parts << why(Compat::Results::DUPLICATE_WHY, 'header_names', 'claim_names')
+    parts << variant_legend(variants, variants.select { |_, variant| variant['group'] == 'duplicates' }.keys, Compat::Results::DUPLICATE_WHY)
   end
   if nested
     parts << '<h4>A JWT inside a JWT</h4>'
     parts << '<p>HS256 JWTs with <code>cty</code> set to <code>JWT</code> carry another HS256 JWT as their payload, given to each library&#8217;s normal decode call.</p>'
-    parts << why(Interop::Results::NESTED_WHY, 'nested')
-    parts << variant_legend(variants, NESTED_ORDER, Interop::Results::NESTED_WHY)
+    parts << why(Compat::Results::NESTED_WHY, 'nested')
+    parts << variant_legend(variants, NESTED_ORDER, Compat::Results::NESTED_WHY)
   end
   panel('edge-cases', <<~HTML, statuses: statuses(ids, rows))
     #{explained('What each column tests', parts.join("\n"))}
@@ -468,7 +468,7 @@ def edge_cases_panel(run, ids, variants, cases_by_variant, versions)
 end
 
 def changes_panel(changes, previous, root)
-  count = changes ? Interop::Changes.count(changes) : 0
+  count = changes ? Compat::Changes.count(changes) : 0
   panel('changes', changes_body(changes, previous, root), tab: 'Changes', badge: count.positive? ? count : nil)
 end
 
@@ -476,7 +476,7 @@ def changes_body(changes, previous, root)
   return '<p>This is the first recorded run.</p>' unless changes
 
   link = "<a href=\"#{root}runs/#{h(previous['run']['slug'])}.html\">#{h(date(previous))}</a>"
-  return "<p>Nothing changed since the run on #{link}.</p>" if Interop::Changes.count(changes).zero?
+  return "<p>Nothing changed since the run on #{link}.</p>" if Compat::Changes.count(changes).zero?
 
   parts = ["<p>What changed since the run on #{link}.</p>"]
   unless changes['versions'].empty?
@@ -764,7 +764,7 @@ def history_section(entries)
 end
 
 def package_link(id)
-  source = Interop::LIBRARIES[id]
+  source = Compat::LIBRARIES[id]
   return nil unless source
 
   label, url = REGISTRIES[source['registry']]
@@ -792,7 +792,7 @@ def libraries_page(run, panels)
   sections = groups.map do |name, libraries|
     cards = libraries.sort_by { |library| library_name(library['id'], library).downcase }.map do |library|
       id = library['id']
-      url = Interop::LIBRARY_URLS[id]
+      url = Compat::LIBRARY_URLS[id]
       title = url ? "<a href=\"#{h(url)}\">#{h(library_name(id, library))}</a>" : h(library_name(id, library))
       details = [package_link(id), library['released'] && "<span class=\"nowrap\">released #{h(library['released'])}</span>"].compact.join(' · ')
       <<~HTML
@@ -829,7 +829,7 @@ File.write(File.join(output, 'CNAME'), "#{DOMAIN}\n") if DOMAIN
 
 entries = runs.each_with_index.map do |run, index|
   previous = index.positive? ? runs[index - 1] : nil
-  changes = Interop::Changes.between(previous, run)
+  changes = Compat::Changes.between(previous, run)
   slug = run['run']['slug']
   File.write(File.join(output, 'runs', "#{slug}.html"), layout(title: "JWT compat, #{date(run)}", root: '../', body: run_page(run, previous, changes, '../')))
   File.write(File.join(output, 'data', "#{slug}.json"), JSON.generate(run))

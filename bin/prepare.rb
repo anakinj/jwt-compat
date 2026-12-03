@@ -186,7 +186,7 @@ def embedded_key(alg, payload)
 end
 
 def invalid_utf8(alg, payload)
-  claims = JSON.generate(payload).b.sub('"sub":"interop"'.b, "\"sub\":\"interop\xFF\"".b)
+  claims = JSON.generate(payload).b.sub('"sub":"compat"'.b, "\"sub\":\"compat\xFF\"".b)
   raise 'No sub claim to change' unless claims.include?("\xFF".b)
 
   build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT'), claims)
@@ -268,13 +268,13 @@ VARIANTS = [
     build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT'),
                repeat_member(JSON.generate(payload.merge('exp' => EXPIRED)), 'exp', payload.fetch('exp')))
   }, ->(_) { true }],
-  ['opaque_payload', %w[HS256], ->(alg, _payload) { build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT'), 'interop') }, ->(_) { true }],
+  ['opaque_payload', %w[HS256], ->(alg, _payload) { build_json(alg, JSON.generate('alg' => alg, 'typ' => 'JWT'), 'compat') }, ->(_) { true }],
   ['nested', %w[HS256], ->(alg, payload) { nested(alg, inner_token(payload)) }, ->(_) { true }],
   ['nested_bad_inner', %w[HS256], ->(alg, payload) { nested(alg, inner_token(payload, secret: 'not-the-secret')) }, ->(_) { true }],
   ['nested_inner_none', %w[HS256], ->(alg, payload) { nested(alg, unsigned_inner_token(payload)) }, ->(_) { true }]
 ].freeze
 
-CLAIMS = { 'sub' => 'interop', 'iat' => 1_700_000_000, 'exp' => 4_102_444_800 }.freeze
+CLAIMS = { 'sub' => 'compat', 'iat' => 1_700_000_000, 'exp' => 4_102_444_800 }.freeze
 
 cases = VARIANTS.flat_map do |variant, algorithms, builder, wanted|
   algorithms.map do |alg|

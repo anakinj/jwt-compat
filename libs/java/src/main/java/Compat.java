@@ -61,7 +61,7 @@ import org.jose4j.jwt.consumer.JwtConsumerBuilder;
 import org.jose4j.keys.HmacKey;
 import org.jose4j.keys.resolvers.JwksVerificationKeyResolver;
 
-public class Interop {
+public class Compat {
   interface Signer {
     String sign(String alg, Map<String, Object> payload) throws Exception;
   }
@@ -333,19 +333,19 @@ public class Interop {
     loadKeys(input);
 
     var libraries = List.of(
-        new Library("jjwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Interop::jjwtSign, Interop::jjwtVerify,
-            json -> Jwks.setParser().build().parse(json), json -> Jwks.parser().build().parse(json), Interop::jjwtGithub),
-        new Library("nimbus-jose-jwt", ALL, Interop::nimbusSign, Interop::nimbusVerify, JWKSet::parse, JWK::parse, Interop::nimbusGithub),
+        new Library("jjwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Compat::jjwtSign, Compat::jjwtVerify,
+            json -> Jwks.setParser().build().parse(json), json -> Jwks.parser().build().parse(json), Compat::jjwtGithub),
+        new Library("nimbus-jose-jwt", ALL, Compat::nimbusSign, Compat::nimbusVerify, JWKSet::parse, JWK::parse, Compat::nimbusGithub),
         new Library(
             "java-jwt",
             List.of("HS256", "RS256", "ES256", "ES384", "ES512"),
             (alg, payload) -> JWT.create().withHeader(Map.of("typ", "JWT")).withPayload(payload).sign(auth0Algorithm(alg)),
             (alg, token) -> JWT.require(auth0Algorithm(alg)).build().verify(token),
-            null, null, Interop::auth0Github),
-        new Library("jose4j", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Interop::jose4jSign,
-            Interop::jose4jVerify, JsonWebKeySet::new, json -> JsonWebKey.Factory.newJwk(json), Interop::jose4jGithub),
-        new Library("fusionauth-jwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "Ed25519"), Interop::fusionSign,
-            Interop::fusionVerify, null, Interop::fusionKey, Interop::fusionGithub));
+            null, null, Compat::auth0Github),
+        new Library("jose4j", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "EdDSA"), Compat::jose4jSign,
+            Compat::jose4jVerify, JsonWebKeySet::new, json -> JsonWebKey.Factory.newJwk(json), Compat::jose4jGithub),
+        new Library("fusionauth-jwt", List.of("HS256", "RS256", "PS256", "ES256", "ES384", "ES512", "Ed25519"), Compat::fusionSign,
+            Compat::fusionVerify, null, Compat::fusionKey, Compat::fusionGithub));
 
     var algorithms = (List<String>) input.get("algorithms");
     var payloads = (List<Map<String, Object>>) input.get("payloads");

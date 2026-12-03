@@ -5,7 +5,7 @@ require 'time'
 require_relative 'libraries'
 require_relative 'releases'
 
-module Interop
+module Compat
   # Builds a structured summary of one run from the work directory
   module Results
     SCHEMA = 1
@@ -238,7 +238,7 @@ module Interop
       },
       'opaque_payload' => {
         'group' => 'nested', 'title' => 'Payload not JSON', 'expected' => 'rejected',
-        'description' => 'an HS256 JWT whose payload is the text `interop` instead of a JSON object'
+        'description' => 'an HS256 JWT whose payload is the text `compat` instead of a JSON object'
       },
       'nested' => {
         'group' => 'nested', 'title' => 'Nested JWT', 'expected' => 'either',

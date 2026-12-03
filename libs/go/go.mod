@@ -1,3 +1,3 @@
-module github.com/anakinj/jwt-interop/libs/go
+module github.com/anakinj/jwt-compat/libs/go
 
 go 1.27

@@ -208,7 +208,7 @@ static json_t *load_key(json_t *jwk)
 int main(int argc, char **argv)
 {
 	if (argc < 3) {
-		fprintf(stderr, "Usage: jwt-interop <produce|verify|keys> <work>\n");
+		fprintf(stderr, "Usage: jwt-compat <produce|verify|keys> <work>\n");
 		return 1;
 	}
 	const char *mode = argv[1], *work = argv[2];
