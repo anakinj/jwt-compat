@@ -41,7 +41,7 @@ cases_by_variant = results.fetch('cases').group_by { |item| item['variant'] }
 versions = results.fetch('libraries').to_h { |library| [library['id'], [library['version'], library['released']].compact.join(' · ')] }
 
 out = []
-out << '# JWT interop report'
+out << '# JWT compat report'
 out << ''
 out << "Generated #{results.fetch('generated_at')}. ✅ accepted or worked, ❌ rejected or failed, ⚠️ only for some algorithms, – not supported."
 out << ''

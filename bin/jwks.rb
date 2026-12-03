@@ -73,7 +73,7 @@ BASE64URL_MEMBERS = %w[n e d p q dp dq qi k x y pub priv x5t x5t#S256].freeze
 def fetch_json(url, redirects = 3)
   uri = URI(url)
   response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', open_timeout: 10, read_timeout: 10) do |http|
-    http.get(uri.request_uri, 'User-Agent' => 'jwt-interop', 'Accept' => 'application/json')
+    http.get(uri.request_uri, 'User-Agent' => 'jwt-compat', 'Accept' => 'application/json')
   end
   return fetch_json(URI.join(url, response['location']).to_s, redirects - 1) if response.is_a?(Net::HTTPRedirection) && redirects.positive?
   raise "HTTP #{response.code} from #{url}" unless response.is_a?(Net::HTTPSuccess)

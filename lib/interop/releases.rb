@@ -41,7 +41,7 @@ module Interop
         group, artifact = package.split(':')
         uri = URI("https://repo1.maven.org/maven2/#{group.tr('.', '/')}/#{artifact}/#{version}/#{artifact}-#{version}.pom")
         response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 10) do |http|
-          http.head(uri.request_uri, 'User-Agent' => 'jwt-interop')
+          http.head(uri.request_uri, 'User-Agent' => 'jwt-compat')
         end
         response['last-modified']
       end
@@ -83,7 +83,7 @@ module Interop
       def get(url, headers = {}, redirects = 3)
         uri = URI(url)
         response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 20) do |http|
-          http.get(uri.request_uri, { 'User-Agent' => 'jwt-interop', 'Accept' => 'application/json' }.merge(headers))
+          http.get(uri.request_uri, { 'User-Agent' => 'jwt-compat', 'Accept' => 'application/json' }.merge(headers))
         end
         return get(URI.join(url, response['location']).to_s, headers, redirects - 1) if response.is_a?(Net::HTTPRedirection) && redirects.positive?
         raise "HTTP #{response.code} from #{uri.host}" unless response.is_a?(Net::HTTPSuccess)

@@ -9,12 +9,12 @@ require 'fileutils'
 work = ARGV.fetch(0, 'work')
 FileUtils.mkdir_p(work)
 ISSUER = 'https://token.actions.githubusercontent.com'
-AUDIENCE = 'jwt-interop'
+AUDIENCE = 'jwt-compat'
 
 def get(url, headers = {})
   uri = URI(url)
   response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 10) do |http|
-    http.get(uri.request_uri, { 'User-Agent' => 'jwt-interop', 'Accept' => 'application/json' }.merge(headers))
+    http.get(uri.request_uri, { 'User-Agent' => 'jwt-compat', 'Accept' => 'application/json' }.merge(headers))
   end
   raise "HTTP #{response.code} from #{uri.host}" unless response.is_a?(Net::HTTPSuccess)
 

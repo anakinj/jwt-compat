@@ -1,4 +1,4 @@
-# JWT interop
+# JWT compat
 
 Checks how JWT libraries in different languages handle each other's tokens, and how strictly they decode tokens that aren't written the way RFC 7515 says.
 

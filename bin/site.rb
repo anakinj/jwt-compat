@@ -11,7 +11,7 @@ require_relative '../lib/interop/results'
 
 history = ARGV.fetch(0, 'history')
 output = ARGV.fetch(1, '_site')
-REPOSITORY = ENV.fetch('GITHUB_REPOSITORY', 'anakinj/jwt-interop')
+REPOSITORY = ENV.fetch('GITHUB_REPOSITORY', 'anakinj/jwt-compat')
 DOMAIN = ENV.fetch('SITE_DOMAIN', nil)
 
 runs = Dir[File.join(history, 'runs', '*.json')].map { |path| JSON.parse(File.read(path)) }
@@ -138,7 +138,7 @@ def layout(title:, root:, body:, current: nil, head: '')
     </head>
     <body>
     <header class="site">
-    <a class="brand" href="#{root}index.html" aria-label="JWT interop"><span class="part header">jwt</span><span class="dot">.</span><span class="part payload">inter</span><span class="dot">.</span><span class="part signature">op</span></a>
+    <a class="brand" href="#{root}index.html" aria-label="jwtcompat.dev"><span class="part header">jwt</span><span class="dot">.</span><span class="part payload">compat</span><span class="dot">.</span><span class="part signature">dev</span></a>
     <nav>#{links.join}<a href="https://github.com/#{REPOSITORY}">Source</a></nav>
     </header>
     <main>
@@ -831,7 +831,7 @@ entries = runs.each_with_index.map do |run, index|
   previous = index.positive? ? runs[index - 1] : nil
   changes = Interop::Changes.between(previous, run)
   slug = run['run']['slug']
-  File.write(File.join(output, 'runs', "#{slug}.html"), layout(title: "JWT interop, #{date(run)}", root: '../', body: run_page(run, previous, changes, '../')))
+  File.write(File.join(output, 'runs', "#{slug}.html"), layout(title: "JWT compat, #{date(run)}", root: '../', body: run_page(run, previous, changes, '../')))
   File.write(File.join(output, 'data', "#{slug}.json"), JSON.generate(run))
   { 'run' => run, 'changes' => changes }
 end
@@ -839,13 +839,13 @@ end
 latest = entries.last
 previous = entries[-2]&.dig('run')
 File.write(File.join(output, 'index.html'),
-           layout(title: 'JWT interop', root: '', current: 'latest',
+           layout(title: 'JWT compat', root: '', current: 'latest',
                   body: front_page(latest['run'], previous, latest['changes'], history_section(entries))))
 File.write(File.join(output, 'libraries.html'),
-           layout(title: 'JWT interop libraries', root: '', current: 'libraries',
+           layout(title: 'JWT compat libraries', root: '', current: 'libraries',
                   body: libraries_page(latest['run'], run_panels(latest['run'], previous, latest['changes'], ''))))
 File.write(File.join(output, 'history.html'),
-           layout(title: 'JWT interop history', root: '', head: '<meta http-equiv="refresh" content="0; url=index.html#history">',
+           layout(title: 'JWT compat history', root: '', head: '<meta http-equiv="refresh" content="0; url=index.html#history">',
                   body: '<p>The history of every run is now on the <a href="index.html#history">front page</a>.</p>'))
 File.write(File.join(output, 'data', 'latest.json'), JSON.generate(latest['run']))
 File.write(File.join(output, 'data', 'index.json'), JSON.pretty_generate(entries.map { |entry| entry['run'].slice('generated_at', 'run') }))
