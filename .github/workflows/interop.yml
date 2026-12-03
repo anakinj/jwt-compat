@@ -266,7 +266,17 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add runs
           git commit -m "Record run ${RUN_ID}"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:results
+          # If the branch moved since the checkout, put this commit on top and try again.
+          # Each run adds its own file, so the rebase cannot conflict.
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          for attempt in 1 2 3; do
+            git push "$remote" HEAD:results && exit 0
+            echo "Push attempt ${attempt} failed, rebasing on the latest results branch"
+            sleep $((attempt * 5))
+            git pull --rebase "$remote" results
+          done
+          echo "::error::Could not push run ${RUN_ID} to the results branch. Its results.json is in the report artifact."
+          exit 1
 
   pages:
     name: Publish the site
