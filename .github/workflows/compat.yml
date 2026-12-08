@@ -278,21 +278,14 @@ jobs:
           echo "::error::Could not push run ${RUN_ID} to the results branch. Its results.json is in the report artifact."
           exit 1
 
-  pages:
-    name: Publish the site
+  site:
+    name: Build the site
     needs: record
     if: ${{ !cancelled() && needs.record.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
+      pages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -313,5 +306,23 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
+
+  # Deploying in its own job gives the uploaded site time to show up in the run's artifact
+  # list, and lets a failed deploy be re-run without uploading the site a second time.
+  pages:
+    name: Publish the site
+    needs: site
+    if: ${{ !cancelled() && needs.site.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment
