@@ -41,7 +41,7 @@ LIBRARIES = [
     name: 'jwt',
     gem: 'jwt',
     requires: %w[jwt/eddsa],
-    algorithms: %w[HS256 RS256 PS256 ES256 ES384 ES512 EdDSA Ed25519],
+    algorithms: %w[HS256 RS256 PS256 ES256 ES384 ES512 EdDSA Ed25519] + ML_DSA,
     sign: ->(alg, payload) { JWT.encode(payload, key_for(alg, :sign), alg) },
     verify: ->(alg, token) { JWT.decode(token, key_for(alg, :verify), true, algorithm: alg) },
     load_set: ->(jwks) { JWT::JWK::Set.new(jwks) },
